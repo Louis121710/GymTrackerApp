@@ -12,7 +12,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 60,
-    paddingBottom: 30,
+    paddingBottom: 10,
     paddingHorizontal: 20,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
@@ -31,6 +31,7 @@ const styles = StyleSheet.create({
   },
   form: {
     padding: 20,
+    paddingTop: 0,
     paddingBottom: 0,
   },
   inputCard: {
@@ -269,7 +270,7 @@ const styles = StyleSheet.create({
   tabContainer: {
     flexDirection: 'row',
     marginHorizontal: 20,
-    marginTop: 20,
+    marginTop: 10,
     marginBottom: 20,
     backgroundColor: appStyle.colors.cardBackground,
     borderRadius: 16,
@@ -303,7 +304,11 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     flex: 1,
+  },
+  listContainerContent: {
     padding: 20,
+    paddingTop: 0,
+    paddingBottom: 30,
   },
   modalOverlay: {
     flex: 1,

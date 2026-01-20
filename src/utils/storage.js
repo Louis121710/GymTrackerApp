@@ -382,15 +382,24 @@ export const saveCustomExercises = async (exercises) => {
   }
 };
 
-export const addCustomExercise = async (exerciseName) => {
+export const addCustomExercise = async (exerciseName, muscleGroup = null) => {
   try {
     const exercises = await loadCustomExercises();
     const exerciseLower = exerciseName.trim().toLowerCase();
     // Check if exercise already exists (in global or common exercises)
-    if (exercises.some(ex => ex.toLowerCase() === exerciseLower)) {
+    // Handle both string and object formats for backward compatibility
+    const exerciseExists = exercises.some(ex => {
+      const exName = typeof ex === 'string' ? ex : ex.name;
+      return exName.toLowerCase() === exerciseLower;
+    });
+    if (exerciseExists) {
       return false; // Exercise already exists
     }
-    const updatedExercises = [...exercises, exerciseName.trim()];
+    // Store as object with muscle group if provided, otherwise as string for backward compatibility
+    const exerciseData = muscleGroup 
+      ? { name: exerciseName.trim(), muscleGroup }
+      : exerciseName.trim();
+    const updatedExercises = [...exercises, exerciseData];
     await saveCustomExercises(updatedExercises);
     return true;
   } catch (e) {
@@ -402,7 +411,12 @@ export const addCustomExercise = async (exerciseName) => {
 export const deleteCustomExercise = async (exerciseName) => {
   try {
     const exercises = await loadCustomExercises();
-    const updatedExercises = exercises.filter(ex => ex.toLowerCase() !== exerciseName.toLowerCase());
+    const exerciseLower = exerciseName.toLowerCase();
+    // Handle both string and object formats
+    const updatedExercises = exercises.filter(ex => {
+      const exName = typeof ex === 'string' ? ex : ex.name;
+      return exName.toLowerCase() !== exerciseLower;
+    });
     await saveCustomExercises(updatedExercises);
   } catch (e) {
     console.error('Delete custom exercise error:', e);

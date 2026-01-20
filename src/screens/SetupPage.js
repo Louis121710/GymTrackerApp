@@ -11,7 +11,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -23,6 +22,7 @@ import appStyle from '../../appStyle';
 import { getCurrentUser, updateUserProfile } from '../utils/storage';
 import { useUserProfile } from '../context/UserProfileContext';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { alert } from '../utils/alert';
 import styles from './SetupPage.styles';
 
 const SetupPage = () => {
@@ -43,7 +43,7 @@ const SetupPage = () => {
   const handleCompleteSetup = async () => {
     // Validate required fields
     if (!height.trim() || !age.trim() || !goalWeight.trim()) {
-      Alert.alert('Required Fields', 'Please fill in all required fields (Height, Age, and Goal Weight)');
+      alert('Required Fields', 'Please fill in all required fields (Height, Age, and Goal Weight)');
       return;
     }
 
@@ -53,17 +53,17 @@ const SetupPage = () => {
     const goalWeightNum = parseFloat(goalWeight);
 
     if (isNaN(heightNum) || heightNum <= 0 || heightNum > 300) {
-      Alert.alert('Invalid Input', 'Please enter a valid height in cm (1-300)');
+      alert('Invalid Input', 'Please enter a valid height in cm (1-300)');
       return;
     }
 
     if (isNaN(ageNum) || ageNum <= 0 || ageNum > 150) {
-      Alert.alert('Invalid Input', 'Please enter a valid age (1-150)');
+      alert('Invalid Input', 'Please enter a valid age (1-150)');
       return;
     }
 
     if (isNaN(goalWeightNum) || goalWeightNum <= 0 || goalWeightNum > 500) {
-      Alert.alert('Invalid Input', 'Please enter a valid goal weight in kg (1-500)');
+      alert('Invalid Input', 'Please enter a valid goal weight in kg (1-500)');
       return;
     }
 
@@ -72,7 +72,7 @@ const SetupPage = () => {
     try {
       const username = await getCurrentUser();
       if (!username) {
-        Alert.alert('Error', 'You must be logged in to complete setup');
+        alert('Error', 'You must be logged in to complete setup');
         return;
       }
 
@@ -87,7 +87,7 @@ const SetupPage = () => {
       // Refresh profile context
       await refreshProfile();
 
-      Alert.alert(
+      alert(
         'Setup Complete!',
         'Your profile has been set up successfully. You can now start using the app!',
         [
@@ -106,7 +106,7 @@ const SetupPage = () => {
       );
     } catch (error) {
       console.error('Setup error:', error);
-      Alert.alert('Error', 'Failed to save your profile. Please try again.');
+      alert('Error', 'Failed to save your profile. Please try again.');
     } finally {
       setIsSubmitting(false);
     }

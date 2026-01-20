@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { alert } from '../utils/alert';
 import { EXERCISE_LIBRARY } from '../constants/exercises';
 
 const COMMON_EXERCISES = Object.values(EXERCISE_LIBRARY).flat();
@@ -14,7 +14,7 @@ const COMMON_EXERCISES = Object.values(EXERCISE_LIBRARY).flat();
  */
 export const useExerciseManagement = (customExercises = [], onSaveCustomExercise) => {
   const [exercises, setExercises] = useState([]);
-  const [newExercise, setNewExercise] = useState({ name: '' });
+  const [newExercise, setNewExercise] = useState({ name: '', type: 'strength' });
   const [editingExerciseIndex, setEditingExerciseIndex] = useState(null);
   const [showSaveExercisePrompt, setShowSaveExercisePrompt] = useState(false);
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
@@ -23,10 +23,11 @@ export const useExerciseManagement = (customExercises = [], onSaveCustomExercise
   /**
    * Add an exercise to the workout template
    * @param {boolean} skipPrompt - Skip the save prompt for custom exercises
+   * @param {string} exerciseType - Type of exercise ('strength' or 'cardio')
    */
-  const handleAddExercise = async (skipPrompt = false) => {
+  const handleAddExercise = async (skipPrompt = false, exerciseType = 'strength') => {
     if (!newExercise.name.trim()) {
-      Alert.alert('Error', 'Please enter an exercise name');
+      alert('Error', 'Please enter an exercise name');
       return;
     }
 
@@ -43,7 +44,8 @@ export const useExerciseManagement = (customExercises = [], onSaveCustomExercise
 
     // Just save the exercise name for the template
     const exercise = {
-      name: exerciseName
+      name: exerciseName,
+      type: exerciseType || 'strength' // Default to strength for backward compatibility
     };
 
     if (editingExerciseIndex !== null) {
@@ -86,7 +88,8 @@ export const useExerciseManagement = (customExercises = [], onSaveCustomExercise
     const exercise = safeExercises[index];
     if (exercise) {
       setNewExercise({
-        name: exercise.name || ''
+        name: exercise.name || '',
+        type: exercise.type || 'strength'
       });
       setEditingExerciseIndex(index);
     }
@@ -97,7 +100,7 @@ export const useExerciseManagement = (customExercises = [], onSaveCustomExercise
    * @param {number} index - Index of exercise to delete
    */
   const handleDeleteExercise = (index) => {
-    Alert.alert(
+    alert(
       'Delete Exercise',
       'Are you sure you want to remove this exercise?',
       [
@@ -117,9 +120,10 @@ export const useExerciseManagement = (customExercises = [], onSaveCustomExercise
   /**
    * Select an exercise from the search
    * @param {string} exerciseName - Name of selected exercise
+   * @param {string} exerciseType - Type of exercise ('strength' or 'cardio')
    */
-  const handleSelectExercise = (exerciseName) => {
-    setNewExercise({ ...newExercise, name: exerciseName });
+  const handleSelectExercise = (exerciseName, exerciseType = 'strength') => {
+    setNewExercise({ ...newExercise, name: exerciseName, type: exerciseType });
     setCustomExerciseName('');
     setExerciseSearchQuery('');
   };
@@ -128,7 +132,7 @@ export const useExerciseManagement = (customExercises = [], onSaveCustomExercise
    * Reset exercise form
    */
   const resetExerciseForm = () => {
-    setNewExercise({ name: '' });
+    setNewExercise({ name: '', type: 'strength' });
     setCustomExerciseName('');
     setExerciseSearchQuery('');
     setEditingExerciseIndex(null);

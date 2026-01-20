@@ -10,6 +10,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: appStyle.colors.background,
   },
+  scrollView: {
+    flex: 1,
+  },
   header: {
     paddingTop: 60,
     paddingBottom: 32,

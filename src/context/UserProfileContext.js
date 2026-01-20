@@ -35,7 +35,8 @@ export const UserProfileProvider = ({ children }) => {
     waist: '',
     hips: '',
     biceps: '',
-    thighs: ''
+    thighs: '',
+    profilePicture: null
   });
   const [loading, setLoading] = useState(true);
   
@@ -62,7 +63,8 @@ export const UserProfileProvider = ({ children }) => {
         waist: '',
         hips: '',
         biceps: '',
-        thighs: ''
+        thighs: '',
+        profilePicture: null
       });
       setLoading(false);
       return;
@@ -92,7 +94,8 @@ export const UserProfileProvider = ({ children }) => {
             waist: userData.waist || '',
             hips: userData.hips || '',
             biceps: userData.biceps || '',
-            thighs: userData.thighs || ''
+            thighs: userData.thighs || '',
+            profilePicture: userData.profilePicture || null
           });
         } else {
           setProfile({
@@ -113,7 +116,8 @@ export const UserProfileProvider = ({ children }) => {
             waist: '',
             hips: '',
             biceps: '',
-            thighs: ''
+            thighs: '',
+            profilePicture: null
           });
         }
       }

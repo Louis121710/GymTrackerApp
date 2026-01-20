@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, TouchableWithoutFeedback, Keyboard, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, TouchableWithoutFeedback, Keyboard } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
@@ -18,6 +18,9 @@ import ExerciseModal from '../components/modals/ExerciseModal';
 import EditWorkoutModal from '../components/modals/EditWorkoutModal';
 import CreateWorkoutView from '../components/workout/CreateWorkoutView';
 import ListWorkoutsView from '../components/workout/ListWorkoutsView';
+import EdgePanel from '../components/features/EdgePanel';
+import EdgePanelTrigger from '../components/features/EdgePanelTrigger';
+import { alert } from '../utils/alert';
 import appStyle from '../../appStyle';
 import styles from './CustomWorkoutPage.styles';
 
@@ -43,11 +46,14 @@ const CustomWorkoutPage = () => {
   const [selectedWorkoutTypes, setSelectedWorkoutTypes] = useState([]);
   const [notes, setNotes] = useState('');
   const [showExerciseModal, setShowExerciseModal] = useState(false);
+  const [showCardioModal, setShowCardioModal] = useState(false);
   const [showDayModal, setShowDayModal] = useState(false);
   const [showWorkoutTypeModal, setShowWorkoutTypeModal] = useState(false);
   const [showEditWorkoutModal, setShowEditWorkoutModal] = useState(false);
   const [selectedMuscleGroup, setSelectedMuscleGroup] = useState(null);
   const [showRestTimerModal, setShowRestTimerModal] = useState(false);
+  const [edgePanelVisible, setEdgePanelVisible] = useState(false);
+  const [edgePanelSide, setEdgePanelSide] = useState('right'); // 'left' or 'right'
 
   const { savedWorkouts, refreshing, onRefresh, loadWorkouts } = useWorkouts();
   const workoutTimer = useWorkoutTimer();
@@ -82,9 +88,10 @@ const CustomWorkoutPage = () => {
   };
 
   // Wrapper to close modal after adding exercise
-  const handleAddExerciseWithModal = async (skipPrompt = false) => {
-    await exerciseManagement.handleAddExercise(skipPrompt);
+  const handleAddExerciseWithModal = async (skipPrompt = false, exerciseType = 'strength') => {
+    await exerciseManagement.handleAddExercise(skipPrompt, exerciseType);
     setShowExerciseModal(false);
+    setShowCardioModal(false);
   };
 
   const handleSaveWorkout = async () => {
@@ -92,11 +99,11 @@ const CustomWorkoutPage = () => {
     const safeTypes = Array.isArray(selectedWorkoutTypes) ? selectedWorkoutTypes : [];
     
     if (safeExercises.length === 0) {
-      Alert.alert('Error', 'Please add at least one exercise to your workout');
+      alert('Error', 'Please add at least one exercise to your workout');
       return;
     }
     if (safeTypes.length === 0) {
-      Alert.alert('Error', 'Please select at least one workout type');
+      alert('Error', 'Please select at least one workout type');
       return;
     }
 
@@ -111,7 +118,7 @@ const CustomWorkoutPage = () => {
 
     const success = await workoutData.saveWorkoutTemplate(workout);
     if (success) {
-      Alert.alert('Success', 'Workout saved successfully!', [
+      alert('Success', 'Workout saved successfully!', [
         { text: 'OK', onPress: async () => {
           exerciseManagement.resetExercises();
           setNotes('');
@@ -125,7 +132,7 @@ const CustomWorkoutPage = () => {
   };
 
   const handleDeleteWorkout = async (workoutId) => {
-    Alert.alert(
+    alert(
       'Delete Workout',
       'Are you sure you want to delete this workout?',
       [
@@ -169,7 +176,7 @@ const CustomWorkoutPage = () => {
     const safeExercises = Array.isArray(workoutEditing.editingWorkoutExercises) ? workoutEditing.editingWorkoutExercises : [];
     
     if (safeExercises.length === 0) {
-      Alert.alert('Error', 'Please add at least one exercise with sets');
+      alert('Error', 'Please add at least one exercise with sets');
       return;
     }
 
@@ -194,12 +201,12 @@ const CustomWorkoutPage = () => {
       workoutEditing.resetEditingState();
       setViewMode('list');
       
-      Alert.alert('Success', `Workout logged! Total volume: ${totalVolume.toFixed(0)}kg`);
+      alert('Success', `Workout logged! Total volume: ${totalVolume.toFixed(0)}kg`);
     }
   };
 
   const cancelWorkout = () => {
-    Alert.alert(
+    alert(
       'Cancel Workout',
       'Are you sure you want to cancel this workout? All progress will be lost.',
       [
@@ -319,6 +326,8 @@ const CustomWorkoutPage = () => {
             setShowWorkoutTypeModal={setShowWorkoutTypeModal}
             showExerciseModal={showExerciseModal}
             setShowExerciseModal={setShowExerciseModal}
+            showCardioModal={showCardioModal}
+            setShowCardioModal={setShowCardioModal}
             refreshing={refreshing}
             onRefresh={handleRefresh}
             viewMode={viewMode}
@@ -360,9 +369,10 @@ const CustomWorkoutPage = () => {
           onEditSelect={workoutEditing.setEditingWorkoutTypes}
         />
 
-        {/* Exercise Modal */}
+        {/* Exercise Modal for Strength */}
         <ExerciseModal
           visible={showExerciseModal}
+          exerciseType="strength"
           editingExerciseIndex={exerciseManagement.editingExerciseIndex}
           newExercise={exerciseManagement.newExercise}
           exerciseSearchQuery={exerciseManagement.exerciseSearchQuery}
@@ -380,18 +390,60 @@ const CustomWorkoutPage = () => {
             const allExercises = [...COMMON_EXERCISES, ...safeCustomExercises];
             if (text && !allExercises.some(ex => ex.toLowerCase() === text.toLowerCase())) {
               exerciseManagement.setCustomExerciseName(text);
-              exerciseManagement.setNewExercise({ ...exerciseManagement.newExercise, name: text });
+              exerciseManagement.setNewExercise({ ...exerciseManagement.newExercise, name: text, type: 'strength' });
             }
           }}
           onMuscleGroupSelect={setSelectedMuscleGroup}
-          onExerciseSelect={(item) => {
-            exerciseManagement.handleSelectExercise(item);
+          onExerciseSelect={(item, type) => {
+            exerciseManagement.handleSelectExercise(item, type || 'strength');
           }}
-          onAddExercise={handleAddExerciseWithModal}
+          onAddExercise={(skipPrompt, type) => handleAddExerciseWithModal(skipPrompt, type || 'strength')}
           onSaveCustomExercise={exerciseManagement.handleSaveCustomExercise}
           onSkipSave={() => {
             exerciseManagement.setShowSaveExercisePrompt(false);
-            handleAddExerciseWithModal(true);
+            handleAddExerciseWithModal(true, 'strength');
+          }}
+          onReloadExercises={async () => {
+            await workoutData.loadCustomExercisesList();
+          }}
+        />
+
+        {/* Exercise Modal for Cardio */}
+        <ExerciseModal
+          visible={showCardioModal}
+          exerciseType="cardio"
+          editingExerciseIndex={exerciseManagement.editingExerciseIndex}
+          newExercise={exerciseManagement.newExercise}
+          exerciseSearchQuery={exerciseManagement.exerciseSearchQuery}
+          selectedMuscleGroup={selectedMuscleGroup}
+          showSaveExercisePrompt={exerciseManagement.showSaveExercisePrompt}
+          customExercises={workoutData.customExercises}
+          onClose={() => {
+            setShowCardioModal(false);
+            exerciseManagement.resetExerciseForm();
+            setSelectedMuscleGroup(null);
+          }}
+          onSearchChange={(text) => {
+            exerciseManagement.setExerciseSearchQuery(text);
+            const safeCustomExercises = Array.isArray(workoutData.customExercises) ? workoutData.customExercises : [];
+            const allExercises = [...COMMON_EXERCISES, ...safeCustomExercises];
+            if (text && !allExercises.some(ex => ex.toLowerCase() === text.toLowerCase())) {
+              exerciseManagement.setCustomExerciseName(text);
+              exerciseManagement.setNewExercise({ ...exerciseManagement.newExercise, name: text, type: 'cardio' });
+            }
+          }}
+          onMuscleGroupSelect={setSelectedMuscleGroup}
+          onExerciseSelect={(item, type) => {
+            exerciseManagement.handleSelectExercise(item, type || 'cardio');
+          }}
+          onAddExercise={(skipPrompt, type) => handleAddExerciseWithModal(skipPrompt, type || 'cardio')}
+          onSaveCustomExercise={exerciseManagement.handleSaveCustomExercise}
+          onSkipSave={() => {
+            exerciseManagement.setShowSaveExercisePrompt(false);
+            handleAddExerciseWithModal(true, 'cardio');
+          }}
+          onReloadExercises={async () => {
+            await workoutData.loadCustomExercisesList();
           }}
         />
 
@@ -434,6 +486,26 @@ const CustomWorkoutPage = () => {
           onStop={workoutTimer.stopRestTimer}
           onClose={() => setShowRestTimerModal(false)}
           onPresetSelect={workoutTimer.startRestTimer}
+        />
+
+        {/* Edge Panel Trigger */}
+        <EdgePanelTrigger 
+          onPress={() => {}}
+          onSwipeOpen={(isLeft) => {
+            setEdgePanelSide(isLeft ? 'left' : 'right');
+            setEdgePanelVisible(true);
+          }}
+          onEdgeChange={(isLeft) => {
+            setEdgePanelSide(isLeft ? 'left' : 'right');
+          }}
+        />
+
+        {/* Edge Panel */}
+        <EdgePanel
+          visible={edgePanelVisible}
+          onClose={() => setEdgePanelVisible(false)}
+          navigation={navigation}
+          isOnLeftEdge={edgePanelSide === 'left'}
         />
       </View>
     </TouchableWithoutFeedback>

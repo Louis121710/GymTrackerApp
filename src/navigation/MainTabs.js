@@ -218,7 +218,7 @@ const MainTabs = () => {
             <Tab.Screen 
               name="CustomWorkout" 
               component={CustomWorkoutPage}
-              options={{ tabBarLabel: 'Workouts' }}
+              options={{ tabBarLabel: 'Workout' }}
             />
             <Tab.Screen name="Stats" component={StatsPage} />
             <Tab.Screen name="Profile" component={ProfilePage} />

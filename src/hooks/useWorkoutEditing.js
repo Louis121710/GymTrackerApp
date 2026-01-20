@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { alert } from '../utils/alert';
 import { calculateTotalVolume } from '../utils/workoutCalculations';
 
 /**
@@ -30,19 +30,23 @@ export const useWorkoutEditing = (onLogWorkout, onUpdateWorkout, onLoadWorkouts)
     
     // Normalize exercises - ensure they have sets array
     const normalizedExercises = (Array.isArray(workout.exercises) ? workout.exercises : []).map(exercise => {
+      const exerciseType = exercise.type || 'strength';
+      
       if (exercise.sets && Array.isArray(exercise.sets) && exercise.sets.length > 0) {
         return exercise;
       } else if (exercise.weight !== undefined && exercise.reps !== undefined) {
         // Old format - convert to new format
         return {
           name: exercise.name,
+          type: exerciseType,
           sets: [{ weight: exercise.weight, reps: exercise.reps }]
         };
       } else {
         // Just name, no sets yet - add one empty set for easy entry
         return {
           name: exercise.name,
-          sets: [{ weight: '', reps: '' }]
+          type: exerciseType,
+          sets: exerciseType === 'cardio' ? [{ duration: '' }] : [{ weight: '', reps: '' }]
         };
       }
     });
@@ -64,11 +68,11 @@ export const useWorkoutEditing = (onLogWorkout, onUpdateWorkout, onLoadWorkouts)
     const safeExercises = Array.isArray(editingWorkoutExercises) ? editingWorkoutExercises : [];
     
     if (safeTypes.length === 0) {
-      Alert.alert('Error', 'Please select at least one workout type');
+      alert('Error', 'Please select at least one workout type');
       return;
     }
     if (safeExercises.length === 0) {
-      Alert.alert('Error', 'Please add at least one exercise with sets');
+      alert('Error', 'Please add at least one exercise with sets');
       return;
     }
 
@@ -111,7 +115,7 @@ export const useWorkoutEditing = (onLogWorkout, onUpdateWorkout, onLoadWorkouts)
       }
       
       setEditingWorkout(null);
-      Alert.alert('Success', `Workout logged! Total volume: ${totalVolume.toFixed(0)}kg`);
+      alert('Success', `Workout logged! Total volume: ${totalVolume.toFixed(0)}kg`);
       return true;
     }
     
@@ -130,7 +134,9 @@ export const useWorkoutEditing = (onLogWorkout, onUpdateWorkout, onLoadWorkouts)
       if (!updatedExercises[exerciseIndex].sets) {
         updatedExercises[exerciseIndex].sets = [];
       }
-      updatedExercises[exerciseIndex].sets.push({ weight: '', reps: '' });
+      const exerciseType = updatedExercises[exerciseIndex].type || 'strength';
+      const newSet = exerciseType === 'cardio' ? { duration: '' } : { weight: '', reps: '' };
+      updatedExercises[exerciseIndex].sets.push(newSet);
       setEditingWorkoutExercises(updatedExercises);
     }
   };
@@ -154,7 +160,7 @@ export const useWorkoutEditing = (onLogWorkout, onUpdateWorkout, onLoadWorkouts)
    * Update a set value
    * @param {number} exerciseIndex - Index of the exercise
    * @param {number} setIndex - Index of the set
-   * @param {string} field - Field to update ('weight' or 'reps')
+   * @param {string} field - Field to update ('weight', 'reps', or 'duration')
    * @param {string} value - New value
    */
   const handleUpdateExerciseSet = (exerciseIndex, setIndex, field, value) => {
@@ -166,8 +172,11 @@ export const useWorkoutEditing = (onLogWorkout, onUpdateWorkout, onLoadWorkouts)
     if (!updatedExercises[exerciseIndex].sets) {
       updatedExercises[exerciseIndex].sets = [];
     }
+    const exerciseType = updatedExercises[exerciseIndex].type || 'strength';
     if (!updatedExercises[exerciseIndex].sets[setIndex]) {
-      updatedExercises[exerciseIndex].sets[setIndex] = { weight: '', reps: '' };
+      updatedExercises[exerciseIndex].sets[setIndex] = exerciseType === 'cardio' 
+        ? { duration: '' } 
+        : { weight: '', reps: '' };
     }
     updatedExercises[exerciseIndex].sets[setIndex][field] = value;
     setEditingWorkoutExercises(updatedExercises);

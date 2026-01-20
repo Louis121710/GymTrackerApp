@@ -4,13 +4,15 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Alert,
   TextInput,
   Modal,
-  TouchableWithoutFeedback
+  TouchableWithoutFeedback,
+  Image,
+  Platform
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as ImagePicker from 'expo-image-picker';
 import appStyle from '../../appStyle';
 import { 
   getCurrentUser, 
@@ -23,16 +25,26 @@ import {
 } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
 import { useUserProfile } from '../context/UserProfileContext';
-import { useIsFocused } from '@react-navigation/native';
+import { useOnboarding } from '../context/OnboardingContext';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import StatCard from '../components/ui/StatCard';
+import EdgePanel from '../components/features/EdgePanel';
+import EdgePanelTrigger from '../components/features/EdgePanelTrigger';
+import OnboardingTour from '../components/onboarding/OnboardingTour';
+import { alert } from '../utils/alert';
 import styles from './ProfilePage.styles';
 
 // Screen displaying user profile information and settings
 const ProfilePage = () => {
   const { logout } = useAuth();
   const { profile, refreshProfile } = useUserProfile();
+  const { resetOnboarding, goToStep } = useOnboarding();
+  const navigation = useNavigation();
   const isFocused = useIsFocused();
+  const [showTour, setShowTour] = useState(false);
   const [currentUser, setCurrentUser] = useState('');
+  const [edgePanelVisible, setEdgePanelVisible] = useState(false);
+  const [edgePanelSide, setEdgePanelSide] = useState('right'); // 'left' or 'right'
   const [userData, setUserData] = useState({
     username: '',
     email: '',
@@ -47,11 +59,14 @@ const ProfilePage = () => {
     waist: '',
     hips: '',
     biceps: '',
-    thighs: ''
+    thighs: '',
+    profilePicture: null
   });
+  const [profilePicture, setProfilePicture] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [activeField, setActiveField] = useState(null);
   const [tempValue, setTempValue] = useState('');
+  const [showImageModal, setShowImageModal] = useState(false);
   const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'measurements'
   const [stats, setStats] = useState({
     totalWorkouts: 0,
@@ -105,8 +120,10 @@ const ProfilePage = () => {
         waist: profile.waist || '',
         hips: profile.hips || '',
         biceps: profile.biceps || '',
-        thighs: profile.thighs || ''
+        thighs: profile.thighs || '',
+        profilePicture: profile.profilePicture || null
       });
+      setProfilePicture(profile.profilePicture || null);
     } else if (username) {
       const users = await loadUsers();
       const user = users.find(u => u.username === username);
@@ -125,8 +142,10 @@ const ProfilePage = () => {
           waist: user.waist || '',
           hips: user.hips || '',
           biceps: user.biceps || '',
-          thighs: user.thighs || ''
+          thighs: user.thighs || '',
+          profilePicture: user.profilePicture || null
         });
+        setProfilePicture(user.profilePicture || null);
         // Set memberSince if not set
         if (!user.memberSince) {
           const updatedUsers = (Array.isArray(users) ? users : []).map(u => 
@@ -228,22 +247,22 @@ const ProfilePage = () => {
 
   const handleSaveProfile = async () => {
     if (!userData.username.trim()) {
-      Alert.alert('Error', 'Username is required');
+      alert('Error', 'Username is required');
       return;
     }
 
     try {
       const users = await loadUsers();
       const updatedUsers = (Array.isArray(users) ? users : []).map(user =>
-        user.username === currentUser ? { ...user, ...userData } : user
+        user.username === currentUser ? { ...user, ...userData, profilePicture: profilePicture || userData.profilePicture } : user
       );
 
       await saveUsers(updatedUsers);
       setIsEditing(false);
       refreshProfile();
-      Alert.alert('Success', 'Profile updated successfully!');
+      alert('Success', 'Profile updated successfully!');
     } catch (error) {
-      Alert.alert('Error', 'Failed to update profile');
+      alert('Error', 'Failed to update profile');
     }
   };
 
@@ -262,11 +281,21 @@ const ProfilePage = () => {
 
     await addBodyMeasurement(measurement, username);
     await loadBodyMeasurementsData();
-    Alert.alert('Success', 'Body measurement saved!');
+    alert('Success', 'Body measurement saved!');
+  };
+
+  const handleShowGuide = async () => {
+    await resetOnboarding();
+    goToStep(0);
+    setShowTour(true);
+  };
+
+  const handleTourComplete = () => {
+    setShowTour(false);
   };
 
   const handleLogout = () => {
-    Alert.alert(
+    alert(
       'Logout',
       'Are you sure you want to logout?',
       [
@@ -295,6 +324,62 @@ const ProfilePage = () => {
       }));
     }
     setActiveField(null);
+  };
+
+  const pickImage = async () => {
+    try {
+      // Request permissions
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        alert('Permission Denied', 'Sorry, we need camera roll permissions to select a profile picture!');
+        return;
+      }
+
+      // Launch image picker
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const imageUri = result.assets[0].uri;
+        console.log('Selected image URI:', imageUri);
+        
+        // Get current user
+        const username = await getCurrentUser();
+        if (!username) {
+          alert('Error', 'You must be logged in to save profile picture');
+          return;
+        }
+        
+        // Update state immediately - this will trigger a re-render
+        setProfilePicture(imageUri);
+        setUserData(prev => ({
+          ...prev,
+          profilePicture: imageUri
+        }));
+        
+        // Save to storage
+        try {
+          const users = await loadUsers();
+          const updatedUsers = (Array.isArray(users) ? users : []).map(user =>
+            user.username === username ? { ...user, profilePicture: imageUri } : user
+          );
+          await saveUsers(updatedUsers);
+          
+          // Refresh profile context to sync with global state
+          refreshProfile();
+        } catch (error) {
+          console.error('Error saving profile picture:', error);
+          alert('Error', 'Failed to save profile picture');
+        }
+      }
+    } catch (error) {
+      console.error('Error picking image:', error);
+      alert('Error', 'Failed to pick image. Please try again.');
+    }
   };
 
   const formatMemberSince = () => {
@@ -467,9 +552,34 @@ const ProfilePage = () => {
           colors={appStyle.gradients.header}
           style={styles.header}
         >
-          <View style={styles.avatar}>
-            <MaterialCommunityIcons name="account" size={60} color="#FFFFFF" />
-          </View>
+          <TouchableOpacity 
+            style={styles.avatarContainer}
+            onPress={() => profilePicture ? setShowImageModal(true) : pickImage()}
+            activeOpacity={0.8}
+          >
+            {profilePicture ? (
+              <Image 
+                key={profilePicture}
+                source={{ uri: profilePicture }} 
+                style={styles.avatarImage}
+                resizeMode="cover"
+                onError={(error) => {
+                  console.error('Image load error:', error);
+                  setProfilePicture(null);
+                }}
+                onLoad={() => {
+                  console.log('Image loaded successfully');
+                }}
+              />
+            ) : (
+              <View style={styles.avatar}>
+                <MaterialCommunityIcons name="account" size={60} color="#FFFFFF" />
+              </View>
+            )}
+            <View style={styles.avatarEditOverlay}>
+              <MaterialCommunityIcons name="camera" size={24} color="#FFFFFF" />
+            </View>
+          </TouchableOpacity>
           <Text style={styles.username}>{userData.username || 'User'}</Text>
           <Text style={styles.memberSince}>{formatMemberSince()}</Text>
         </LinearGradient>
@@ -662,6 +772,22 @@ const ProfilePage = () => {
         </View>
 
         <TouchableOpacity
+          style={styles.guideButton}
+          onPress={handleShowGuide}
+          activeOpacity={0.8}
+        >
+          <LinearGradient
+            colors={['#FF3333', '#FF6B35', '#FF8C42']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.guideButtonGradient}
+          >
+            <MaterialCommunityIcons name="map-marker-question" size={20} color="#FFFFFF" />
+            <Text style={styles.guideButtonText}>Tour Guide</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={styles.logoutButton}
           onPress={handleLogout}
           activeOpacity={0.7}
@@ -711,6 +837,80 @@ const ProfilePage = () => {
                     onPress={saveFieldValue}
                   >
                     <Text style={styles.modalSaveText}>Save</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+
+      {/* Edge Panel Trigger */}
+      <EdgePanelTrigger 
+        onPress={() => {}}
+        onSwipeOpen={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+          setEdgePanelVisible(true);
+        }}
+        onEdgeChange={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+        }}
+      />
+
+      {/* Edge Panel */}
+      <EdgePanel
+        visible={edgePanelVisible}
+        onClose={() => setEdgePanelVisible(false)}
+        navigation={navigation}
+        isOnLeftEdge={edgePanelSide === 'left'}
+      />
+
+      {/* Onboarding Tour */}
+      <OnboardingTour visible={showTour} onComplete={handleTourComplete} />
+
+      {/* Profile Picture Viewer Modal */}
+      <Modal
+        visible={showImageModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowImageModal(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setShowImageModal(false)}>
+          <View style={styles.imageModalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={styles.imageModalContent}>
+                <TouchableOpacity
+                  style={styles.imageModalCloseButton}
+                  onPress={() => setShowImageModal(false)}
+                  activeOpacity={0.8}
+                >
+                  <MaterialCommunityIcons name="close" size={24} color="#FFFFFF" />
+                </TouchableOpacity>
+                {profilePicture && (
+                  <Image
+                    source={{ uri: profilePicture }}
+                    style={styles.fullScreenImage}
+                    resizeMode="contain"
+                  />
+                )}
+                <View style={styles.imageModalActions}>
+                  <TouchableOpacity
+                    style={styles.changePictureButton}
+                    onPress={() => {
+                      setShowImageModal(false);
+                      setTimeout(() => pickImage(), 300);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <LinearGradient
+                      colors={['#FF3333', '#FF6B35', '#FF8C42']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.changePictureButtonGradient}
+                    >
+                      <MaterialCommunityIcons name="camera" size={20} color="#FFFFFF" />
+                      <Text style={styles.changePictureButtonText}>Change Picture</Text>
+                    </LinearGradient>
                   </TouchableOpacity>
                 </View>
               </View>

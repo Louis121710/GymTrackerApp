@@ -2,11 +2,12 @@
  * Modal component for editing a workout
  * Handles day selection, workout types, exercises with sets, notes, and logging
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Keyboard } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import appStyle from '../../../appStyle';
 import { calculateTotalVolume } from '../../utils/workoutCalculations';
+import TimePickerModal from './TimePickerModal';
 
 const EditWorkoutModal = ({
   visible,
@@ -24,7 +25,32 @@ const EditWorkoutModal = ({
   onRemoveSet,
   onAddSet,
   onSave
-}) => (
+}) => {
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [timePickerExerciseIndex, setTimePickerExerciseIndex] = useState(null);
+  const [timePickerSetIndex, setTimePickerSetIndex] = useState(null);
+  const [timePickerInitialValue, setTimePickerInitialValue] = useState(0);
+
+  // Helper to parse duration string to seconds
+  const parseDurationToSeconds = (durationStr) => {
+    if (!durationStr) return 0;
+    // Handle HH:MM:SS format
+    if (typeof durationStr === 'string' && durationStr.includes(':')) {
+      const parts = durationStr.split(':');
+      if (parts.length === 3) {
+        // HH:MM:SS
+        return parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2]);
+      } else if (parts.length === 2) {
+        // MM:SS
+        return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+      }
+    }
+    // Try to parse as number (seconds)
+    const num = parseInt(durationStr);
+    return isNaN(num) ? 0 : num;
+  };
+
+  return (
   <Modal
     visible={visible}
     animationType="slide"
@@ -79,17 +105,82 @@ const EditWorkoutModal = ({
         {/* Exercises with Sets */}
         <View style={styles.editSection}>
           <Text style={styles.sectionTitle}>Exercises & Sets</Text>
-          {(Array.isArray(editingWorkoutExercises) ? editingWorkoutExercises : []).map((exercise, exerciseIndex) => (
+          {(Array.isArray(editingWorkoutExercises) ? editingWorkoutExercises : []).map((exercise, exerciseIndex) => {
+            const exerciseType = exercise.type || 'strength';
+            const isCardio = exerciseType === 'cardio';
+            
+            return (
             <TouchableOpacity 
               key={exerciseIndex} 
               style={styles.editExerciseCard}
               activeOpacity={1}
             >
+                <View style={styles.editExerciseHeader}>
               <Text style={styles.editExerciseName}>{exercise.name}</Text>
+                  {isCardio && (
+                    <View style={styles.cardioBadge}>
+                      <MaterialCommunityIcons name="run" size={12} color="#4CAF50" />
+                      <Text style={styles.cardioBadgeText}>Cardio</Text>
+                    </View>
+                  )}
+                </View>
               
               {/* Sets List */}
               <View style={styles.setsListContainer}>
-                {(Array.isArray(exercise.sets) ? exercise.sets : []).map((set, setIndex) => (
+                  {(Array.isArray(exercise.sets) ? exercise.sets : []).map((set, setIndex) => {
+                    if (isCardio) {
+                      // Cardio exercise - show duration timer with picker
+                      const currentDuration = set.duration ? parseDurationToSeconds(set.duration.toString()) : 0;
+                      const formatDisplayTime = (seconds) => {
+                        if (!seconds) return 'Tap to set';
+                        const h = Math.floor(seconds / 3600);
+                        const m = Math.floor((seconds % 3600) / 60);
+                        const s = seconds % 60;
+                        if (h > 0) {
+                          return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                        }
+                        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                      };
+
+                      return (
+                        <View key={setIndex} style={styles.editSetRow}>
+                          <View style={styles.setNumberSmall}>
+                            <Text style={styles.setNumberSmallText}>{setIndex + 1}</Text>
+                          </View>
+                          <View style={styles.editSetInputs}>
+                            <View style={styles.editSetInputGroup}>
+                              <Text style={styles.editSetLabel}>Duration</Text>
+                              <TouchableOpacity
+                                style={styles.timePickerButton}
+                                onPress={() => {
+                                  setTimePickerExerciseIndex(exerciseIndex);
+                                  setTimePickerSetIndex(setIndex);
+                                  setTimePickerInitialValue(currentDuration);
+                                  setTimePickerVisible(true);
+                                }}
+                                activeOpacity={0.7}
+                              >
+                                <MaterialCommunityIcons name="timer" size={20} color={appStyle.colors.primary} />
+                                <Text style={[
+                                  styles.timePickerButtonText,
+                                  !currentDuration && styles.timePickerButtonTextPlaceholder
+                                ]}>
+                                  {formatDisplayTime(currentDuration)}
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                          <TouchableOpacity
+                            style={styles.removeSetButton}
+                            onPress={() => onRemoveSet(exerciseIndex, setIndex)}
+                          >
+                            <MaterialCommunityIcons name="delete" size={18} color="#F44336" />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    } else {
+                      // Strength exercise - show weight and reps
+                      return (
                   <View key={setIndex} style={styles.editSetRow}>
                     <View style={styles.setNumberSmall}>
                       <Text style={styles.setNumberSmallText}>{setIndex + 1}</Text>
@@ -151,7 +242,9 @@ const EditWorkoutModal = ({
                       <MaterialCommunityIcons name="delete" size={18} color="#F44336" />
                     </TouchableOpacity>
                   </View>
-                ))}
+                      );
+                    }
+                  })}
               </View>
 
               {/* Add Set Button */}
@@ -163,7 +256,8 @@ const EditWorkoutModal = ({
                 <Text style={styles.addSetToExerciseText}>Add Set</Text>
               </TouchableOpacity>
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
 
         {/* Notes */}
@@ -199,9 +293,24 @@ const EditWorkoutModal = ({
           <Text style={styles.saveEditedWorkoutButtonText}>Log Workout</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Time Picker Modal */}
+      <TimePickerModal
+        visible={timePickerVisible}
+        initialDuration={timePickerInitialValue}
+        onConfirm={(formattedTime, totalSeconds) => {
+          // Store the formatted time string
+          onUpdateSet(timePickerExerciseIndex, timePickerSetIndex, 'duration', formattedTime);
+          setTimePickerVisible(false);
+        }}
+        onCancel={() => {
+          setTimePickerVisible(false);
+        }}
+      />
     </View>
   </Modal>
 );
+};
 
 const styles = StyleSheet.create({
   editModalContainer: {
@@ -287,11 +396,30 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#363636',
   },
+  editExerciseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
   editExerciseName: {
     color: appStyle.colors.text,
     fontSize: 18,
     fontFamily: appStyle.fonts.bold.fontFamily,
-    marginBottom: 12,
+  },
+  cardioBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#4CAF5020',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    gap: 4,
+  },
+  cardioBadgeText: {
+    color: '#4CAF50',
+    fontSize: 10,
+    fontFamily: appStyle.fonts.bold.fontFamily,
   },
   setsListContainer: {
     marginBottom: 10,
@@ -352,6 +480,27 @@ const styles = StyleSheet.create({
     padding: 6,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  timePickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: appStyle.colors.background,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: appStyle.colors.cardBorder,
+    padding: 10,
+    gap: 8,
+    minHeight: 44,
+  },
+  timePickerButtonText: {
+    color: appStyle.colors.text,
+    fontSize: 16,
+    fontFamily: appStyle.fonts.bold.fontFamily,
+  },
+  timePickerButtonTextPlaceholder: {
+    color: '#888',
+    fontFamily: appStyle.fonts.regular.fontFamily,
   },
   editSetTextInputSingle: {
     padding: 8,

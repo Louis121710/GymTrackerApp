@@ -8,11 +8,15 @@ import appStyle from '../../appStyle';
 import { loadEntries, getCurrentUser, loadWorkoutLogs, loadPersonalRecords } from '../utils/storage';
 import StatCard from '../components/ui/StatCard';
 import ExerciseCard from '../components/features/ExerciseCard';
+import EdgePanel from '../components/features/EdgePanel';
+import EdgePanelTrigger from '../components/features/EdgePanelTrigger';
 import { formatDateLabel } from '../utils/formatters';
+import { useNavigation } from '@react-navigation/native';
 import styles from './StatsPage.styles';
 
 // Screen displaying various statistics and charts for workout data
 const StatsPage = () => {
+  const navigation = useNavigation();
   const [entries, setEntries] = useState([]);
   const [workoutLogs, setWorkoutLogs] = useState([]);
   const [personalRecords, setPersonalRecords] = useState({});
@@ -22,6 +26,8 @@ const StatsPage = () => {
   const [timeRange, setTimeRange] = useState('week');
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [exerciseStats, setExerciseStats] = useState({});
+  const [edgePanelVisible, setEdgePanelVisible] = useState(false);
+  const [edgePanelSide, setEdgePanelSide] = useState('right'); // 'left' or 'right'
   const isFocused = useIsFocused();
 
   useEffect(() => {
@@ -137,23 +143,35 @@ const StatsPage = () => {
 
   const getFilteredData = () => {
     if (!entries || !Array.isArray(entries) || entries.length === 0) return [];
+    
     const now = new Date();
+    now.setHours(0, 0, 0, 0); // Set to start of today
+    
     const filtered = entries.filter(entry => {
       if (!entry.timestamp) return false;
 
       const entryDate = new Date(entry.timestamp);
-      const diffTime = Math.abs(now - entryDate);
+      entryDate.setHours(0, 0, 0, 0);
+      
+      const diffTime = now - entryDate;
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
       switch (timeRange) {
-        case 'week': return diffDays <= 7;
-        case 'month': return diffDays <= 30;
-        case 'all': return true;
-        default: return diffDays <= 7;
+        case 'week': 
+          // Last 7 days including today
+          return diffDays >= 0 && diffDays < 7;
+        case 'month': 
+          // Last 30 days including today
+          return diffDays >= 0 && diffDays < 30;
+        case 'all': 
+          return true;
+        default: 
+          return diffDays >= 0 && diffDays < 7;
       }
     });
 
-    return filtered.length > 0 ? filtered : (entries || []);
+    // Sort by timestamp (oldest to newest)
+    return filtered.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
   };
 
 
@@ -167,12 +185,48 @@ const StatsPage = () => {
       };
     }
 
-    // Show data in chronological order (oldest to newest, left to right)
+    // Get weight values and labels - ensure they match exactly
+    const chartData = (Array.isArray(filteredData) ? filteredData : [])
+      .filter(entry => entry.body_weight && parseFloat(entry.body_weight) > 0)
+      .map(entry => ({
+        weight: parseFloat(entry.body_weight),
+        timestamp: entry.timestamp
+      }));
+
+    if (chartData.length === 0) {
+      return {
+        labels: ['No Data'],
+        datasets: [{ data: [0] }],
+      };
+    }
+
+    // Get min and max weights from all entered values
+    const weights = chartData.map(item => item.weight);
+    const minWeight = Math.min(...weights);
+    const maxWeight = Math.max(...weights);
+
+    // Calculate Y-axis range: 1.5kg below min and 1.5kg above max
+    const yAxisMin = Math.max(0, minWeight - 1.5);
+    const yAxisMax = maxWeight + 1.5;
+
+    // Format dates as "1/16" (month/day)
+    const labels = chartData.map(item => {
+      const date = new Date(item.timestamp);
+      const month = date.getMonth() + 1; // getMonth() returns 0-11
+      const day = date.getDate();
+      return `${month}/${day}`;
+    });
+
+    // Add invisible padding points at start and end to set Y-axis range
+    // These will force the Y-axis to show the desired range without being visible
+    const paddedWeights = [yAxisMin, ...weights, yAxisMax];
+    const paddedLabels = ['', ...labels, ''];
+
     return {
-      labels: (Array.isArray(filteredData) ? filteredData : []).map(entry => formatDateLabel(entry.timestamp, timeRange)),
+      labels: paddedLabels,
       datasets: [{
-        data: (Array.isArray(filteredData) ? filteredData : []).map(entry => entry.body_weight || 0),
-        color: () => '#FF6B35', // Orange accent from gradient
+        data: paddedWeights,
+        color: (opacity = 1) => '#FF6B35', // Orange accent from gradient
         strokeWidth: 3, // Premium line width
       }],
     };
@@ -312,7 +366,13 @@ const StatsPage = () => {
     backgroundColor: appStyle.colors.surface, // #1E293B (Slate-800)
     backgroundGradientFrom: appStyle.colors.surface,
     backgroundGradientTo: appStyle.colors.surface,
-    decimalPlaces: 1,
+    decimalPlaces: 2, // Show 2 decimal places (e.g., 120.50)
+    formatYLabel: (value) => {
+      // Format with 2 decimal places, always showing .00 if needed
+      const numValue = parseFloat(value);
+      if (isNaN(numValue)) return '0.00';
+      return numValue.toFixed(2);
+    },
     // Orange gradient color for data lines (#FF3333 → #FF8C42)
     color: (opacity = 1) => {
       // Use the primary orange color with opacity
@@ -335,6 +395,41 @@ const StatsPage = () => {
     },
   };
 
+  // Calculate chart dimensions based on time range and data points
+  const getChartDimensions = () => {
+    const baseWidth = Dimensions.get('window').width - 40;
+    const filteredData = getFilteredData();
+    const dataPointCount = filteredData.filter(entry => entry.body_weight && parseFloat(entry.body_weight) > 0).length;
+    
+    let width = baseWidth;
+    let height = 220;
+    
+    // Adjust dimensions based on time range and data points
+    if (timeRange === 'week') {
+      // Week: smaller width, standard height (7 data points max)
+      width = baseWidth;
+      height = 220;
+    } else if (timeRange === 'month') {
+      // Month: standard width, might need more height if many points
+      width = baseWidth;
+      height = dataPointCount > 15 ? 260 : 220;
+    } else if (timeRange === 'all') {
+      // All time: wider chart, more height for many data points
+      if (dataPointCount > 50) {
+        width = baseWidth + 40; // Wider for more data points
+        height = 300; // Taller to prevent overlap
+      } else if (dataPointCount > 20) {
+        width = baseWidth;
+        height = 280;
+      } else {
+        width = baseWidth;
+        height = 220;
+      }
+    }
+    
+    return { width, height };
+  };
+  
   const screenWidth = Dimensions.get('window').width - 40;
 
   const { totalCardio, cardioPercentage } = getCardioStats();
@@ -482,53 +577,114 @@ const StatsPage = () => {
           </View>
 
           {/* Charts */}
-          {workoutChartTab === 'weight' && (
-            <View style={styles.chartContainer}>
-              <Text style={styles.chartTitle}>Body Weight Progress</Text>
-              {filteredData.length > 0 ? (
-                <LineChart
-                  data={getWeightChartData()}
-                  width={screenWidth}
-                  height={220}
-                  chartConfig={chartConfig}
-                  bezier
-                  style={styles.chart}
-                />
-              ) : (
-                <View style={styles.emptyChart}>
-                  <MaterialCommunityIcons name="chart-line" size={40} color="#888" />
-                  <Text style={styles.emptyChartText}>No weight data available</Text>
-                </View>
-              )}
-            </View>
-          )}
+          {workoutChartTab === 'weight' && (() => {
+            const { width: chartWidth, height: chartHeight } = getChartDimensions();
+            const chartData = getWeightChartData();
+            const dataPointCount = filteredData.filter(entry => entry.body_weight && parseFloat(entry.body_weight) > 0).length;
+            
+            // Adjust segments based on data points to prevent label overlap
+            let segments = 4;
+            if (timeRange === 'week') {
+              segments = Math.min(7, dataPointCount); // Max 7 for week
+            } else if (timeRange === 'month') {
+              segments = Math.min(6, Math.max(4, Math.floor(dataPointCount / 5))); // Adjust for month
+            } else {
+              // All time: fewer segments to prevent overlap
+              segments = dataPointCount > 30 ? 4 : Math.min(6, Math.max(4, Math.floor(dataPointCount / 5)));
+            }
+            
+            return (
+              <View style={styles.chartContainer}>
+                <Text style={styles.chartTitle}>Body Weight Progress</Text>
+                {filteredData.length > 0 ? (
+                  <LineChart
+                    data={chartData}
+                    width={chartWidth}
+                    height={chartHeight}
+                    chartConfig={{
+                      ...chartConfig,
+                      labelColor: (opacity = 1) => `rgba(148, 163, 184, ${opacity})`,
+                      propsForLabels: {
+                        fontSize: timeRange === 'all' && dataPointCount > 30 ? 9 : 12,
+                        rotation: timeRange === 'all' && dataPointCount > 20 ? -45 : 0,
+                      }
+                    }}
+                    bezier
+                    style={styles.chart}
+                    segments={segments}
+                    formatYLabel={(value) => {
+                      const numValue = parseFloat(value);
+                      if (isNaN(numValue)) return '0.00';
+                      return numValue.toFixed(2);
+                    }}
+                    withInnerLines={true}
+                    withVerticalLabels={dataPointCount <= 15 || timeRange !== 'all'}
+                    withHorizontalLabels={true}
+                    withDots={dataPointCount <= 20}
+                    fromZero={false}
+                    hidePointsAtIndex={[0, chartData.labels.length - 1]}
+                  />
+                ) : (
+                  <View style={styles.emptyChart}>
+                    <MaterialCommunityIcons name="chart-line" size={40} color="#888" />
+                    <Text style={styles.emptyChartText}>No weight data available</Text>
+                  </View>
+                )}
+              </View>
+            );
+          })()}
 
-          {workoutChartTab === 'workouts' && (
-            <View style={styles.chartContainer}>
-              <Text style={styles.chartTitle}>Total Volume Progression</Text>
-              <Text style={styles.chartSubtitle}>Total weight lifted per workout (kg)</Text>
-              {workoutLogs && Array.isArray(workoutLogs) && workoutLogs.length > 0 ? (
-                <LineChart
-                  data={getWorkoutChartData()}
-                  width={screenWidth}
-                  height={220}
-                  chartConfig={chartConfig}
-                  bezier
-                  style={styles.chart}
-                  withInnerLines={false}
-                  withOuterLines={true}
-                  withVerticalLines={false}
-                  withHorizontalLines={true}
-                />
-              ) : (
-                <View style={styles.emptyChart}>
-                  <MaterialCommunityIcons name="weight-kilogram" size={40} color="#888" />
-                  <Text style={styles.emptyChartText}>No volume data available</Text>
-                  <Text style={styles.emptyChartSubtext}>Start logging workouts to see your volume progression</Text>
-                </View>
-              )}
-            </View>
-          )}
+          {workoutChartTab === 'workouts' && (() => {
+            const { width: chartWidth, height: chartHeight } = getChartDimensions();
+            const workoutData = getWorkoutChartData();
+            const dataPointCount = workoutData.labels ? workoutData.labels.filter(l => l !== 'No Data' && l !== '').length : 0;
+            
+            // Adjust segments based on data points
+            let segments = 4;
+            if (timeRange === 'week') {
+              segments = Math.min(7, dataPointCount);
+            } else if (timeRange === 'month') {
+              segments = Math.min(6, Math.max(4, Math.floor(dataPointCount / 5)));
+            } else {
+              segments = dataPointCount > 30 ? 4 : Math.min(6, Math.max(4, Math.floor(dataPointCount / 5)));
+            }
+            
+            return (
+              <View style={styles.chartContainer}>
+                <Text style={styles.chartTitle}>Total Volume Progression</Text>
+                <Text style={styles.chartSubtitle}>Total weight lifted per workout (kg)</Text>
+                {workoutLogs && Array.isArray(workoutLogs) && workoutLogs.length > 0 ? (
+                  <LineChart
+                    data={workoutData}
+                    width={chartWidth}
+                    height={chartHeight}
+                    chartConfig={{
+                      ...chartConfig,
+                      propsForLabels: {
+                        fontSize: timeRange === 'all' && dataPointCount > 30 ? 9 : 12,
+                        rotation: timeRange === 'all' && dataPointCount > 20 ? -45 : 0,
+                      }
+                    }}
+                    bezier
+                    style={styles.chart}
+                    segments={segments}
+                    withInnerLines={false}
+                    withOuterLines={true}
+                    withVerticalLines={false}
+                    withHorizontalLines={true}
+                    withVerticalLabels={dataPointCount <= 15 || timeRange !== 'all'}
+                    withDots={dataPointCount <= 20}
+                  />
+                ) : (
+                  <View style={styles.emptyChart}>
+                    <MaterialCommunityIcons name="weight-kilogram" size={40} color="#888" />
+                    <Text style={styles.emptyChartText}>No volume data available</Text>
+                    <Text style={styles.emptyChartSubtext}>Start logging workouts to see your volume progression</Text>
+                  </View>
+                )}
+              </View>
+            );
+          })()}
         </>
       )}
 
@@ -641,29 +797,68 @@ const StatsPage = () => {
         </>
       )}
 
-      {/* Workout Summary */}
+      {/* Workout Summary - Show Average Weight or Volume based on tab */}
       {activeTab === 'workouts' && (
         <View style={styles.insightsContainer}>
-          <Text style={styles.insightsTitle}>Workout Summary</Text>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Total Volume Lifted</Text>
-            <Text style={styles.summaryValue}>
-              {(workoutLogs && Array.isArray(workoutLogs) ? workoutLogs : []).reduce((total, log) => {
-                if (log.exercises && Array.isArray(log.exercises)) {
-                  log.exercises.forEach(exercise => {
-                    if (exercise.sets && Array.isArray(exercise.sets)) {
-                      exercise.sets.forEach(set => {
-                        const weight = parseFloat(set.weight) || 0;
-                        const reps = parseFloat(set.reps) || 0;
-                        total += weight * reps;
-                      });
+          <Text style={styles.insightsTitle}>
+            {workoutChartTab === 'workouts' 
+              ? `Total Volume (${timeRange === 'week' ? 'Week' : timeRange === 'month' ? 'Month' : 'All Time'})`
+              : `Average Weight (${timeRange === 'week' ? 'Week' : timeRange === 'month' ? 'Month' : 'All Time'})`
+            }
+          </Text>
+          {workoutChartTab === 'workouts' ? (
+            // Show volume when Volume Progression tab is selected
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Total Volume Lifted</Text>
+              <Text style={styles.summaryValue}>
+                {(() => {
+                  const filteredLogs = (workoutLogs && Array.isArray(workoutLogs) ? workoutLogs : []).filter(log => {
+                    if (!log.timestamp) return false;
+                    const logDate = new Date(log.timestamp);
+                    const now = new Date();
+                    const diffTime = Math.abs(now - logDate);
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    switch (timeRange) {
+                      case 'week': return diffDays <= 7;
+                      case 'month': return diffDays <= 30;
+                      case 'all': return true;
+                      default: return diffDays <= 7;
                     }
                   });
-                }
-                return total;
-              }, 0).toLocaleString()} kg
-            </Text>
-          </View>
+                  const totalVolume = filteredLogs.reduce((total, log) => {
+                    if (log.exercises && Array.isArray(log.exercises)) {
+                      log.exercises.forEach(exercise => {
+                        if (exercise.sets && Array.isArray(exercise.sets)) {
+                          exercise.sets.forEach(set => {
+                            const weight = parseFloat(set.weight) || 0;
+                            const reps = parseFloat(set.reps) || 0;
+                            total += weight * reps;
+                          });
+                        }
+                      });
+                    }
+                    return total;
+                  }, 0);
+                  return totalVolume.toLocaleString() + ' kg';
+                })()}
+              </Text>
+            </View>
+          ) : (
+            // Show average weight when Weight Trend tab is selected
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Average Weight</Text>
+              <Text style={styles.summaryValue}>
+                {(() => {
+                  const filteredData = getFilteredData();
+                  const weightsWithData = filteredData.filter(entry => entry.body_weight && parseFloat(entry.body_weight) > 0);
+                  if (weightsWithData.length === 0) return '0.0 kg';
+                  const sum = weightsWithData.reduce((total, entry) => total + parseFloat(entry.body_weight), 0);
+                  const avg = sum / weightsWithData.length;
+                  return avg.toFixed(1) + ' kg';
+                })()}
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -685,6 +880,26 @@ const StatsPage = () => {
           </View>
         </View>
       )}
+
+      {/* Edge Panel Trigger */}
+      <EdgePanelTrigger 
+        onPress={() => {}}
+        onSwipeOpen={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+          setEdgePanelVisible(true);
+        }}
+        onEdgeChange={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+        }}
+      />
+
+      {/* Edge Panel */}
+      <EdgePanel
+        visible={edgePanelVisible}
+        onClose={() => setEdgePanelVisible(false)}
+        navigation={navigation}
+        isOnLeftEdge={edgePanelSide === 'left'}
+      />
     </ScrollView>
   );
 };

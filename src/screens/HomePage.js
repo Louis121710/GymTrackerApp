@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,10 +6,11 @@ import appStyle from '../../appStyle';
 import { useUserProfile } from '../context/UserProfileContext';
 import StatCard from '../components/ui/StatCard';
 import StreakCard from '../components/features/StreakCard';
-import QuickAction from '../components/ui/QuickAction';
 import HomeHeader from '../components/features/HomeHeader';
 import DailyQuoteCard from '../components/features/DailyQuoteCard';
 import RecentActivityList from '../components/features/RecentActivityList';
+import EdgePanel from '../components/features/EdgePanel';
+import EdgePanelTrigger from '../components/features/EdgePanelTrigger';
 import { useHomeStats } from '../hooks/useHomeStats';
 import { DAILY_QUOTES } from '../constants/quotes';
 import styles from './HomePage.styles';
@@ -24,6 +25,8 @@ const HomePage = () => {
   const { goalWeight, goal } = useUserProfile();
   const { entries, currentUser, stats, loadUserData } = useHomeStats(goalWeight);
   const [dailyQuote, setDailyQuote] = React.useState(DAILY_QUOTES[0]);
+  const [edgePanelVisible, setEdgePanelVisible] = useState(false);
+  const [edgePanelSide, setEdgePanelSide] = useState('right'); // 'left' or 'right'
 
   useEffect(() => {
     if (isFocused) {
@@ -48,10 +51,11 @@ const HomePage = () => {
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <HomeHeader currentUser={currentUser} stats={stats} goal={goal} />
+    <View style={styles.container}>
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        <HomeHeader currentUser={currentUser} stats={stats} goal={goal} />
 
-      <DailyQuoteCard quote={dailyQuote} />
+        <DailyQuoteCard quote={dailyQuote} />
 
       {/* Streak Section */}
       <View style={styles.streakSection}>
@@ -88,7 +92,7 @@ const HomePage = () => {
           <StatCard
             icon="dumbbell"
             value={stats.totalWorkouts}
-            label="Workouts"
+            label="Records"
             color={appStyle.colors.primary}
           />
           <StatCard
@@ -112,39 +116,29 @@ const HomePage = () => {
         </View>
       </View>
 
-      {/* Quick Actions */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>⚡ Quick Actions</Text>
-          <MaterialCommunityIcons name="lightning-bolt" size={20} color={appStyle.colors.accent} />
-        </View>
-        <View style={styles.quickActions}>
-          <QuickAction
-            icon="plus"
-            title="Add Record"
-            subtitle="Log your workout"
-            onPress={() => navigation.navigate('AddRecord')}
-            color={appStyle.colors.primary}
-          />
-          <QuickAction
-            icon="chart-line"
-            title="Progress"
-            subtitle="View charts"
-            onPress={() => navigation.navigate('Stats')}
-            color={appStyle.colors.accentLight}
-          />
-          <QuickAction
-            icon="account"
-            title="Profile"
-            subtitle="Manage account"
-            onPress={() => navigation.navigate('Profile')}
-            color={appStyle.colors.accent}
-          />
-        </View>
-      </View>
+        <RecentActivityList entries={entries} />
+      </ScrollView>
 
-      <RecentActivityList entries={entries} />
-    </ScrollView>
+      {/* Edge Panel Trigger */}
+      <EdgePanelTrigger 
+        onPress={() => {}}
+        onSwipeOpen={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+          setEdgePanelVisible(true);
+        }}
+        onEdgeChange={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+        }}
+      />
+
+      {/* Edge Panel */}
+      <EdgePanel
+        visible={edgePanelVisible}
+        onClose={() => setEdgePanelVisible(false)}
+        navigation={navigation}
+        isOnLeftEdge={edgePanelSide === 'left'}
+      />
+    </View>
   );
 };
 

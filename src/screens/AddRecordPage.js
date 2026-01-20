@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Alert,
   TextInput,
   Keyboard,
   TouchableWithoutFeedback,
@@ -18,8 +17,12 @@ import appStyle from '../../appStyle';
 import { loadEntries, saveEntries, getCurrentUser, deleteEntry as deleteEntryStorage, updateEntry } from '../utils/storage';
 import { useUserProfile } from '../context/UserProfileContext';
 import { useEntries } from '../hooks/useEntries';
+import { useNotifications } from '../context/NotificationContext';
 import EntryCard from '../components/features/EntryCard';
 import EmptyState from '../components/ui/EmptyState';
+import EdgePanel from '../components/features/EdgePanel';
+import EdgePanelTrigger from '../components/features/EdgePanelTrigger';
+import { alert } from '../utils/alert';
 import styles from './AddRecordPage.styles';
 
 // Screen for adding new workout records and viewing existing entries
@@ -27,6 +30,7 @@ const AddRecordPage = () => {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const { goalWeight } = useUserProfile();
+  const { cancelConditionalReminders } = useNotifications();
   const [activeTab, setActiveTab] = useState('add'); // 'add' or 'view'
   
   // Add record state
@@ -43,6 +47,8 @@ const AddRecordPage = () => {
   const [editBodyWeight, setEditBodyWeight] = useState('');
   const [editDidCardio, setEditDidCardio] = useState(false);
   const [editWorkoutNotes, setEditWorkoutNotes] = useState('');
+  const [edgePanelVisible, setEdgePanelVisible] = useState(false);
+  const [edgePanelSide, setEdgePanelSide] = useState('right'); // 'left' or 'right'
 
   const weightInputRef = useRef(null);
   const notesInputRef = useRef(null);
@@ -55,7 +61,7 @@ const AddRecordPage = () => {
 
   const handleSave = async () => {
     if (!bodyWeight) {
-      Alert.alert('Error', 'Please enter your body weight');
+      alert('Error', 'Please enter your body weight');
       return;
     }
 
@@ -72,23 +78,26 @@ const AddRecordPage = () => {
     try {
       const username = await getCurrentUser();
       if (!username) {
-        Alert.alert('Error', 'You must be logged in to save entries');
+        alert('Error', 'You must be logged in to save entries');
         return;
       }
       const existingEntries = await loadEntries(username);
       const updatedEntries = [...existingEntries, newEntry];
       await saveEntries(updatedEntries, username);
 
+      // Cancel conditional reminders since record is now logged
+      await cancelConditionalReminders();
+
       // Reset form
       setBodyWeight('');
       setDidCardio(false);
       setWorkoutNotes('');
       
-      Alert.alert('Success', 'Workout record saved!', [
+      alert('Success', 'Workout record saved!', [
         { text: 'OK', onPress: () => setActiveTab('view') }
       ]);
     } catch (error) {
-      Alert.alert('Error', 'Failed to save record');
+      alert('Error', 'Failed to save record');
     }
   };
 
@@ -103,14 +112,14 @@ const AddRecordPage = () => {
 
   const handleSaveEdit = async () => {
     if (!editBodyWeight) {
-      Alert.alert('Error', 'Please enter your body weight');
+      alert('Error', 'Please enter your body weight');
       return;
     }
 
     try {
       const username = await getCurrentUser();
       if (!username) {
-        Alert.alert('Error', 'You must be logged in to edit entries');
+        alert('Error', 'You must be logged in to edit entries');
         return;
       }
 
@@ -122,17 +131,23 @@ const AddRecordPage = () => {
         timestamp: editingEntry.timestamp
       }, username);
 
+      // Cancel conditional reminders if the updated record is for today
+      const today = new Date().toLocaleDateString();
+      if (editDate === today) {
+        await cancelConditionalReminders();
+      }
+
       setEditModalVisible(false);
       setEditingEntry(null);
       await onRefresh();
-      Alert.alert('Success', 'Record updated!');
+      alert('Success', 'Record updated!');
     } catch (error) {
-      Alert.alert('Error', 'Failed to update record');
+      alert('Error', 'Failed to update record');
     }
   };
 
   const handleDelete = async (id) => {
-    Alert.alert(
+    alert(
       'Delete Record',
       'Are you sure you want to delete this record?',
       [
@@ -366,22 +381,23 @@ const AddRecordPage = () => {
 
 
   const renderViewRecords = () => (
-    <View style={styles.container}>
-      <ScrollView
-        style={styles.listContainer}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {(!entries || entries.length === 0) ? (
-          <EmptyState />
-        ) : (
-            (Array.isArray(entries) ? entries : []).map((item, index) => (
-            <EntryCard key={item.id || `entry-${index}`} item={item} />
-          ))
-        )}
-      </ScrollView>
-    </View>
+    <ScrollView
+      style={styles.listContainer}
+      contentContainerStyle={styles.listContainerContent}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+      showsVerticalScrollIndicator={true}
+      keyboardShouldPersistTaps="handled"
+    >
+      {(!entries || entries.length === 0) ? (
+        <EmptyState />
+      ) : (
+        (Array.isArray(entries) ? entries : []).map((item, index) => (
+          <EntryCard key={item.id || `entry-${index}`} item={item} />
+        ))
+      )}
+    </ScrollView>
   );
 
   return (
@@ -553,6 +569,26 @@ const AddRecordPage = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Edge Panel Trigger */}
+      <EdgePanelTrigger 
+        onPress={() => {}}
+        onSwipeOpen={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+          setEdgePanelVisible(true);
+        }}
+        onEdgeChange={(isLeft) => {
+          setEdgePanelSide(isLeft ? 'left' : 'right');
+        }}
+      />
+
+      {/* Edge Panel */}
+      <EdgePanel
+        visible={edgePanelVisible}
+        onClose={() => setEdgePanelVisible(false)}
+        navigation={navigation}
+        isOnLeftEdge={edgePanelSide === 'left'}
+      />
     </View>
   );
 };

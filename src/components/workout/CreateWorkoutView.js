@@ -31,6 +31,8 @@ const CreateWorkoutView = ({
   setShowWorkoutTypeModal,
   showExerciseModal,
   setShowExerciseModal,
+  showCardioModal,
+  setShowCardioModal,
   refreshing,
   onRefresh
 }) => (
@@ -42,14 +44,16 @@ const CreateWorkoutView = ({
     refreshControl={
       <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
     }
-    scrollEventThrottle={16}
-    decelerationRate="normal"
+    scrollEventThrottle={32}
+    decelerationRate={0.98}
     bounces={true}
     scrollEnabled={true}
     nestedScrollEnabled={true}
     alwaysBounceVertical={false}
+    removeClippedSubviews={false}
+    overScrollMode="never"
   >
-    <View style={styles.form}>
+    <View style={styles.form} pointerEvents="box-none">
       {/* Day Selection */}
       <TouchableOpacity
         style={styles.inputCard}
@@ -74,6 +78,7 @@ const CreateWorkoutView = ({
           setShowWorkoutTypeModal(true);
         }}
         activeOpacity={0.7}
+        delayPressIn={0}
       >
         <MaterialCommunityIcons name="dumbbell" size={24} color={appStyle.colors.accent} />
         <View style={styles.inputContent}>
@@ -84,16 +89,20 @@ const CreateWorkoutView = ({
         </View>
       </TouchableOpacity>
 
-      {/* Exercises Section */}
+      {/* Strength Exercises Section */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Exercises</Text>
-          <Text style={styles.exerciseCount}>{`${exercises.length} exercise${(exercises.length !== 1) ? 's' : ''}`}</Text>
+          <Text style={styles.sectionTitle}>Strength Exercises</Text>
+          <Text style={styles.exerciseCount}>
+            {`${(Array.isArray(exercises) ? exercises : []).filter(ex => !ex.type || ex.type === 'strength').length} exercise${((Array.isArray(exercises) ? exercises : []).filter(ex => !ex.type || ex.type === 'strength').length !== 1) ? 's' : ''}`}
+          </Text>
         </View>
 
-        {exercises.length > 0 ? (
+        {((Array.isArray(exercises) ? exercises : []).filter(ex => !ex.type || ex.type === 'strength').length > 0) ? (
           <View style={styles.exercisesList}>
-            {(Array.isArray(exercises) ? exercises : []).map((exercise, index) => (
+            {(Array.isArray(exercises) ? exercises : []).map((exercise, index) => {
+              if (exercise.type && exercise.type !== 'strength') return null;
+              return (
               <ExerciseItem 
                 key={index} 
                 item={exercise} 
@@ -101,12 +110,13 @@ const CreateWorkoutView = ({
                 onEdit={handleEditExercise}
                 onDelete={handleDeleteExercise}
               />
-            ))}
+              );
+            })}
           </View>
         ) : (
-          <View style={styles.emptyExercises}>
+          <View style={styles.emptyExercises} pointerEvents="none">
             <MaterialCommunityIcons name="dumbbell" size={48} color="#666" />
-            <Text style={styles.emptyExercisesText}>No exercises added yet</Text>
+            <Text style={styles.emptyExercisesText}>No strength exercises added yet</Text>
             <Text style={styles.emptyExercisesSubtext}>Tap the button below to add exercises</Text>
           </View>
         )}
@@ -118,6 +128,7 @@ const CreateWorkoutView = ({
             setShowExerciseModal(true);
           }}
           activeOpacity={0.8}
+          delayPressIn={100}
         >
           <LinearGradient
             colors={['#FF3333', '#FF6B35', '#FF8C42']}
@@ -127,7 +138,62 @@ const CreateWorkoutView = ({
           >
             <MaterialCommunityIcons name="plus-circle" size={20} color="#FFFFFF" />
             <Text style={styles.addExerciseButtonText}>
-              {exercises.length === 0 ? 'Add Exercise' : 'Add Another Exercise'}
+              {((Array.isArray(exercises) ? exercises : []).filter(ex => !ex.type || ex.type === 'strength').length === 0) ? 'Add Strength Exercise' : 'Add Another Exercise'}
+            </Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+
+      {/* Cardio Exercises Section */}
+      <View style={styles.section} pointerEvents="box-none">
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Cardio Exercises</Text>
+          <Text style={styles.exerciseCount}>
+            {`${(Array.isArray(exercises) ? exercises : []).filter(ex => ex.type === 'cardio').length} exercise${((Array.isArray(exercises) ? exercises : []).filter(ex => ex.type === 'cardio').length !== 1) ? 's' : ''}`}
+          </Text>
+        </View>
+
+        {((Array.isArray(exercises) ? exercises : []).filter(ex => ex.type === 'cardio').length > 0) ? (
+          <View style={styles.exercisesList} pointerEvents="box-none">
+            {(Array.isArray(exercises) ? exercises : []).map((exercise, index) => {
+              if (exercise.type !== 'cardio') return null;
+              return (
+                <ExerciseItem 
+                  key={index} 
+                  item={exercise} 
+                  index={index}
+                  onEdit={handleEditExercise}
+                  onDelete={handleDeleteExercise}
+                />
+              );
+            })}
+          </View>
+        ) : (
+          <View style={styles.emptyExercises} pointerEvents="none">
+            <MaterialCommunityIcons name="run" size={48} color="#666" />
+            <Text style={styles.emptyExercisesText}>No cardio exercises added yet</Text>
+            <Text style={styles.emptyExercisesSubtext}>Tap the button below to add cardio exercises</Text>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={styles.addExerciseButton}
+          onPress={() => {
+            dismissKeyboard();
+            setShowCardioModal(true);
+          }}
+          activeOpacity={0.8}
+          delayPressIn={100}
+        >
+          <LinearGradient
+            colors={['#4CAF50', '#66BB6A', '#81C784']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.addExerciseButtonGradient}
+          >
+            <MaterialCommunityIcons name="plus-circle" size={20} color="#FFFFFF" />
+            <Text style={styles.addExerciseButtonText}>
+              {((Array.isArray(exercises) ? exercises : []).filter(ex => ex.type === 'cardio').length === 0) ? 'Add Cardio Exercise' : 'Add Another Cardio Exercise'}
             </Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -195,9 +261,7 @@ const CreateWorkoutView = ({
       </View>
     </View>
 
-    <TouchableOpacity onPress={dismissKeyboard}>
-      <View style={styles.dismissArea} />
-    </TouchableOpacity>
+    <View style={styles.dismissArea} pointerEvents="box-none" />
   </ScrollView>
 );
 
@@ -208,6 +272,7 @@ const styles = StyleSheet.create({
   },
   scrollViewContent: {
     flexGrow: 1,
+    paddingBottom: 30,
   },
   header: {
     paddingTop: 60,
@@ -230,6 +295,7 @@ const styles = StyleSheet.create({
   },
   form: {
     padding: 20,
+    paddingTop: 0,
     paddingBottom: 0,
   },
   inputCard: {

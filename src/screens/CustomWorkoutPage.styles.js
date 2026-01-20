@@ -18,7 +18,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 60,
-    paddingBottom: 30,
+    paddingBottom: 10,
     paddingHorizontal: 20,
   },
   title: {
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
   tabContainer: {
     flexDirection: 'row',
     marginHorizontal: 20,
-    marginTop: 20,
+    marginTop: 10,
     marginBottom: 20,
     backgroundColor: appStyle.colors.cardBackground,
     borderRadius: 16,
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 60,
-    paddingBottom: 30,
+    paddingBottom: 10,
     paddingHorizontal: 20,
   },
   title: {

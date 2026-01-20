@@ -8,6 +8,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import appStyle from '../../../appStyle';
 
 const ExerciseItem = ({ item, index, onEdit, onDelete }) => {
+  const exerciseType = item.type || 'strength';
+  
   // Handle backward compatibility: convert old format to new format
   const sets = item.sets && Array.isArray(item.sets) 
     ? item.sets 
@@ -20,14 +22,26 @@ const ExerciseItem = ({ item, index, onEdit, onDelete }) => {
       style={styles.exerciseCard}
       onPress={() => onEdit && onEdit(index)}
       activeOpacity={0.7}
+      delayPressIn={50}
     >
       <View style={styles.exerciseInfo}>
+        <View style={styles.exerciseHeader}>
         <Text style={styles.exerciseName}>{item.name}</Text>
+          {exerciseType === 'cardio' && (
+            <View style={styles.cardioBadge}>
+              <MaterialCommunityIcons name="run" size={12} color="#4CAF50" />
+              <Text style={styles.cardioBadgeText}>Cardio</Text>
+            </View>
+          )}
+        </View>
         {sets.length > 0 && (
           <View style={styles.setsContainer}>
             {(Array.isArray(sets) ? sets : []).map((set, setIndex) => (
               <Text key={setIndex} style={styles.setDetail}>
-                {`Set ${setIndex + 1}: ${set.weight}kg × ${set.reps} reps${setIndex < sets.length - 1 ? ' • ' : ''}`}
+                {exerciseType === 'cardio' 
+                  ? `Set ${setIndex + 1}: ${set.duration || 'No duration'}${setIndex < sets.length - 1 ? ' • ' : ''}`
+                  : `Set ${setIndex + 1}: ${set.weight || 0}kg × ${set.reps || 0} reps${setIndex < sets.length - 1 ? ' • ' : ''}`
+                }
               </Text>
             ))}
           </View>
@@ -63,11 +77,30 @@ const styles = StyleSheet.create({
   exerciseInfo: {
     flex: 1,
   },
+  exerciseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 5,
+  },
   exerciseName: {
     color: appStyle.colors.text,
     fontSize: 16,
     fontFamily: appStyle.fonts.bold.fontFamily,
-    marginBottom: 5,
+  },
+  cardioBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#4CAF5020',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    gap: 4,
+  },
+  cardioBadgeText: {
+    color: '#4CAF50',
+    fontSize: 10,
+    fontFamily: appStyle.fonts.bold.fontFamily,
   },
   setsContainer: {
     marginTop: 5,

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Alert } from 'react-native';
+import { alert } from '../utils/alert';
 import {
   getCurrentUser,
   loadCustomExercises,
@@ -61,22 +61,23 @@ export const useWorkoutData = () => {
   /**
    * Save a custom exercise to the global database
    * @param {string} exerciseName - Name of the exercise to save
+   * @param {string} muscleGroup - Muscle group for the exercise
    * @returns {Promise<boolean>} Success status
    */
-  const saveCustomExercise = async (exerciseName) => {
+  const saveCustomExercise = async (exerciseName, muscleGroup = null) => {
     try {
-      const success = await addCustomExercise(exerciseName);
+      const success = await addCustomExercise(exerciseName, muscleGroup);
       if (success) {
         await loadCustomExercisesList();
-        Alert.alert('Success', `"${exerciseName}" has been added to the global exercise database!`);
+        alert('Success', `"${exerciseName}" has been added to the global exercise database!`);
         return true;
       } else {
-        Alert.alert('Info', 'This exercise already exists in the database');
+        alert('Info', 'This exercise already exists in the database');
         return false;
       }
     } catch (error) {
       console.error('Error saving custom exercise:', error);
-      Alert.alert('Error', 'Failed to save exercise');
+      alert('Error', 'Failed to save exercise');
       return false;
     }
   };
@@ -100,7 +101,7 @@ export const useWorkoutData = () => {
     try {
       const username = await getCurrentUser();
       if (!username) {
-        Alert.alert('Error', 'You must be logged in to save workouts');
+        alert('Error', 'You must be logged in to save workouts');
         return false;
       }
 
@@ -108,7 +109,7 @@ export const useWorkoutData = () => {
       return true;
     } catch (error) {
       console.error('Error saving workout:', error);
-      Alert.alert('Error', 'Failed to save workout');
+      alert('Error', 'Failed to save workout');
       return false;
     }
   };
@@ -123,7 +124,7 @@ export const useWorkoutData = () => {
     try {
       const username = await getCurrentUser();
       if (!username) {
-        Alert.alert('Error', 'You must be logged in to update workouts');
+        alert('Error', 'You must be logged in to update workouts');
         return false;
       }
 
@@ -131,7 +132,7 @@ export const useWorkoutData = () => {
       return true;
     } catch (error) {
       console.error('Error updating workout:', error);
-      Alert.alert('Error', 'Failed to update workout');
+      alert('Error', 'Failed to update workout');
       return false;
     }
   };
@@ -147,7 +148,7 @@ export const useWorkoutData = () => {
       return true;
     } catch (error) {
       console.error('Error deleting workout:', error);
-      Alert.alert('Error', 'Failed to delete workout');
+      alert('Error', 'Failed to delete workout');
       return false;
     }
   };
@@ -161,7 +162,7 @@ export const useWorkoutData = () => {
     try {
       const username = await getCurrentUser();
       if (!username) {
-        Alert.alert('Error', 'You must be logged in to log workouts');
+        alert('Error', 'You must be logged in to log workouts');
         return false;
       }
 
@@ -175,7 +176,7 @@ export const useWorkoutData = () => {
       return true;
     } catch (error) {
       console.error('Error logging workout:', error);
-      Alert.alert('Error', 'Failed to log workout');
+      alert('Error', 'Failed to log workout');
       return false;
     }
   };

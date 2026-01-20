@@ -198,28 +198,57 @@ export const calculateStreak = (entries) => {
 
     if (validWeeks.length === 0) return { currentStreak: 0, longestStreak: 0 };
 
-    // Calculate current streak (consecutive weeks from current week backwards)
+    // Calculate current streak (consecutive weeks from most recent qualifying week backwards)
     let currentStreak = 0;
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const currentWeekStart = getWeekStart(today);
+    currentWeekStart.setHours(0, 0, 0, 0);
+    const currentWeekTimestamp = currentWeekStart.getTime();
+    
+    // Create a set of valid week start timestamps for faster lookup
+    const validWeekTimestamps = new Set();
+    validWeeks.forEach(week => {
+      const weekStart = getWeekStart(week);
+      weekStart.setHours(0, 0, 0, 0);
+      validWeekTimestamps.add(weekStart.getTime());
+    });
     
     // Check if current week qualifies (at least 3 unique days)
     const currentWeekUniqueDays = getWeekUniqueDays(currentWeekStart, entries);
     
+    // Start from the most recent qualifying week (could be current week or a previous week)
+    let startWeek = null;
+    
     if (currentWeekUniqueDays >= 3) {
+      // Current week qualifies, start from it
+      startWeek = new Date(currentWeekStart);
       currentStreak = 1;
+    } else if (validWeeks.length > 0) {
+      // Current week doesn't qualify, check the most recent valid week
+      const mostRecentWeek = getWeekStart(validWeeks[0]);
+      mostRecentWeek.setHours(0, 0, 0, 0);
+      const mostRecentTimestamp = mostRecentWeek.getTime();
       
-      // Count backwards through consecutive weeks
-      let checkWeek = new Date(currentWeekStart);
-      checkWeek.setDate(checkWeek.getDate() - 7);
+      // Only count if the most recent valid week is within the last 7 days (not too old)
+      const daysSinceMostRecent = Math.floor((currentWeekTimestamp - mostRecentTimestamp) / (1000 * 60 * 60 * 24));
+      if (daysSinceMostRecent <= 13) { // Within 2 weeks (current + previous)
+        startWeek = new Date(mostRecentWeek);
+        currentStreak = 1;
+      }
+    }
+    
+    // Count backwards through consecutive weeks
+    if (currentStreak > 0 && startWeek) {
+      let previousWeek = new Date(startWeek);
+      previousWeek.setDate(previousWeek.getDate() - 7);
+      previousWeek.setHours(0, 0, 0, 0);
       
-      while (validWeeks.some(week => {
-        const weekStart = getWeekStart(week);
-        weekStart.setHours(0, 0, 0, 0);
-        return weekStart.getTime() === checkWeek.getTime();
-      })) {
+      // Keep counting backwards as long as we find consecutive qualifying weeks
+      while (validWeekTimestamps.has(previousWeek.getTime())) {
         currentStreak++;
-        checkWeek.setDate(checkWeek.getDate() - 7);
+        previousWeek.setDate(previousWeek.getDate() - 7);
+        previousWeek.setHours(0, 0, 0, 0);
       }
     }
 

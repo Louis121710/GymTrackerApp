@@ -45,16 +45,19 @@ export const useHomeStats = (goalWeight) => {
 
       const loadedEntries = await loadEntries(username);
       const safeEntries = Array.isArray(loadedEntries) ? loadedEntries : [];
-      setEntries(safeEntries);
+      // Sort entries by timestamp to ensure latest is last
+      const sortedEntries = safeEntries.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+      setEntries(sortedEntries);
 
-      const { currentStreak, longestStreak } = calculateStreak(safeEntries);
+      const { currentStreak, longestStreak } = calculateStreak(sortedEntries);
 
-      if (safeEntries.length > 0) {
-        const latestEntry = safeEntries[safeEntries.length - 1];
-        const cardioSessions = safeEntries.filter(entry => entry.did_cardio).length;
+      if (sortedEntries.length > 0) {
+        const latestEntry = sortedEntries[sortedEntries.length - 1];
+        // Count entries where did_cardio is explicitly true (not just truthy)
+        const cardioSessions = sortedEntries.filter(entry => entry.did_cardio === true).length;
 
         setStats({
-          totalWorkouts: safeEntries.length,
+          totalWorkouts: sortedEntries.length,
           currentWeight: latestEntry.body_weight || 0,
           goalWeight: goalWeight || 75,
           cardioSessions: cardioSessions,

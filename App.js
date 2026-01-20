@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, LogBox } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { ThemeProvider } from 'react-native-paper';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -10,6 +10,66 @@ import MainTabs from './src/navigation/MainTabs';
 import appStyle from './appStyle';
 import { AuthProvider } from './src/context/AuthContext';
 import { UserProfileProvider } from './src/context/UserProfileContext';
+import { EdgePanelProvider } from './src/context/EdgePanelContext';
+import { AlertProvider } from './src/context/AlertContext';
+import { NotificationProvider, useNotifications } from './src/context/NotificationContext';
+import { OnboardingProvider, useOnboarding } from './src/context/OnboardingContext';
+import OnboardingTour from './src/components/onboarding/OnboardingTour';
+
+// Suppress Expo Go warnings for notifications (local notifications still work)
+LogBox.ignoreLogs([
+  'expo-notifications: Android Push notifications',
+  'expo-notifications` functionality is not fully supported in Expo Go',
+]);
+
+const AppContent = ({ styleTheme }) => {
+  const { initializeNotifications } = useNotifications();
+  const { isComplete, isLoading, completeOnboarding } = useOnboarding();
+  const [showTour, setShowTour] = useState(false);
+
+  useEffect(() => {
+    // Initialize notifications when app opens
+    // This will check for first-time users, schedule daily reminders, etc.
+    const timer = setTimeout(() => {
+      initializeNotifications();
+      
+      // Show onboarding tour if not completed
+      // Wait a bit after welcome notification (if shown)
+      if (!isLoading && !isComplete) {
+        setTimeout(() => {
+          setShowTour(true);
+        }, 2500); // Show tour 2.5 seconds after app loads
+      }
+    }, 1000); // Wait 1 second after app loads
+
+    return () => clearTimeout(timer);
+  }, [initializeNotifications, isComplete, isLoading]);
+
+  const handleTourComplete = () => {
+    setShowTour(false);
+  };
+
+  return (
+    <SafeAreaProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <ThemeProvider theme={styleTheme}>
+          <AuthProvider>
+            <UserProfileProvider>
+              <EdgePanelProvider>
+                <AlertProvider>
+                  <NavigationContainer theme={styleTheme}>
+                    <MainTabs />
+                  </NavigationContainer>
+                  <OnboardingTour visible={showTour} onComplete={handleTourComplete} />
+                </AlertProvider>
+              </EdgePanelProvider>
+            </UserProfileProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
+  );
+};
 
 const AppRoot = () => {
   const [fontsLoaded] = useFonts({
@@ -35,19 +95,11 @@ const AppRoot = () => {
   }
 
   return (
-    <SafeAreaProvider>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <ThemeProvider theme={styleTheme}>
-          <AuthProvider>
-            <UserProfileProvider>
-              <NavigationContainer theme={styleTheme}>
-                <MainTabs />
-              </NavigationContainer>
-            </UserProfileProvider>
-          </AuthProvider>
-        </ThemeProvider>
-      </GestureHandlerRootView>
-    </SafeAreaProvider>
+    <NotificationProvider>
+      <OnboardingProvider>
+        <AppContent styleTheme={styleTheme} />
+      </OnboardingProvider>
+    </NotificationProvider>
   );
 };
 

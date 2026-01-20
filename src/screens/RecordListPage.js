@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,13 +8,14 @@ import { loadEntries, getCurrentUser, deleteEntry as deleteEntryStorage } from '
 import { useEntries } from '../hooks/useEntries';
 import EntryCard from '../components/features/EntryCard';
 import EmptyState from '../components/ui/EmptyState';
+import { alert } from '../utils/alert';
 
 // Screen displaying a list of all workout records
 const RecordListPage = () => {
   const { entries, refreshing, onRefresh } = useEntries();
 
   const deleteEntry = async (id) => {
-    Alert.alert(
+    alert(
       'Delete Record',
       'Are you sure you want to delete this record?',
       [
