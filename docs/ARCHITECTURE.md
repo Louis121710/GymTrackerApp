@@ -152,6 +152,6 @@ NotificationProvider > OnboardingProvider > SafeAreaProvider > GestureHandlerRoo
 
 ## Platform notes
 
-- **Web** runs through `react-native-web`. Notification scheduling is skipped there, and `Alert.alert` (a no-op on web) is replaced by a styled in-app alert (`src/utils/alert.js`, `src/components/ui/StyledAlert.js`).
+- **Web** runs through `react-native-web` and is published to GitHub Pages by `.github/workflows/deploy-web.yml`. Notification scheduling is skipped there, and `Alert.alert` (a no-op on web) is replaced by a styled in-app alert (`src/utils/alert.js`, `src/components/ui/StyledAlert.js`).
 - **Notifications** (`src/context/NotificationContext.js`) schedule a welcome message, a daily weight reminder, a daily creatine reminder, and conditional 5 PM and 10 PM weight nudges that are cancelled once you log.
 - **Builds**: `eas.json` defines `preview` (APK), `production` (AAB) and `development` (dev client) profiles. See the README for the steps.

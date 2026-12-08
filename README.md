@@ -58,7 +58,7 @@ Taken from the web build in demo mode on a phone-sized viewport, so every screen
 
 ### Live web demo
 
-**[Open the live demo](https://REPLACE-WITH-LIVE-DEMO-URL)** <!-- TODO: replace with the deployed web build URL -->
+**[Open the live demo](https://louis121710.github.io/GymTrackerApp/)**
 
 Tap **Try demo** to explore with sample data.
 
@@ -123,7 +123,9 @@ Skip this step and the APK simply runs offline-only.
 npm run web:build     # outputs a static site to dist/
 ```
 
-Upload `dist/` to any static host (Netlify, Vercel, Cloudflare Pages). For GitHub Pages, which serves from a sub-path, set `expo.experiments.baseUrl` to `/GymTrackerApp` in `app.json` first.
+The live demo is built and published to GitHub Pages by [`deploy-web.yml`](.github/workflows/deploy-web.yml) on every push to `main`. It sets the `/<repository-name>` base path itself and builds without any Firebase variables, so the public demo is offline-only. If you fork the repo, turn it on once under **Settings → Pages → Build and deployment → Source: GitHub Actions**, then push or run the workflow manually.
+
+To host it somewhere else, upload `dist/` to any static host (Netlify, Vercel, Cloudflare Pages). A host that serves from a sub-path also needs `expo.experiments.baseUrl` set in `app.json`.
 
 ## Project structure
 
@@ -135,7 +137,9 @@ GymTrackerApp/
 ├── eas.json                     # EAS Build profiles (APK / AAB / iOS)
 ├── eslint.config.mjs            # ESLint 9 flat config
 ├── .env.example                 # Optional Firebase variables
-├── .github/workflows/lint.yml   # CI: lint on every push
+├── .github/workflows/
+│   ├── lint.yml                 # CI: lint on every push
+│   └── deploy-web.yml           # Publishes the web demo to GitHub Pages
 ├── docs/
 │   ├── ARCHITECTURE.md          # Data flow, storage, sync, navigation
 │   └── screenshots/             # README images

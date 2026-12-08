@@ -1,0 +1,72 @@
+name: Deploy web demo
+
+# Builds the Expo web export and publishes it to GitHub Pages on every push to main.
+# One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+#
+# No Firebase variables are set here on purpose: the public demo runs fully offline
+# and demo mode never syncs, so no keys end up in the published bundle.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build web export
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # GitHub Pages serves project sites from /<repository-name>/, so the export
+      # needs that base path. Set it here so local dev and other hosts are unaffected.
+      - name: Set the Pages base path
+        env:
+          BASE_URL: /${{ github.event.repository.name }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            app.expo.experiments = { ...app.expo.experiments, baseUrl: process.env.BASE_URL };
+            fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
+            console.log('baseUrl =', app.expo.experiments.baseUrl);
+          "
+
+      - name: Export the web build
+        run: npx expo export --platform web
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
