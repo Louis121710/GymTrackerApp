@@ -4,7 +4,7 @@ A short tour of how Gym Tracker is put together: how screens get their data, whe
 
 ## Overview
 
-The app is **offline-first**. The device (AsyncStorage) is the source of truth. Firebase Firestore is an optional mirror that is only used when it is configured.
+The app is **offline-first**. The device (AsyncStorage) is the source of truth. Firebase (Authentication + Firestore) is an optional mirror that is only used when it is configured.
 
 ```mermaid
 flowchart LR
@@ -28,7 +28,8 @@ Layers, from the top:
 | Hooks | `src/hooks/*` | Load and shape data for a screen (`useEntries`, `useWorkouts`, `useHomeStats`, `useWorkoutTimer`, ...). Some screens also call `storage.js` directly. |
 | Context | `src/context/*` | App-wide state: auth, profile, alerts, notifications, onboarding, edge panel. |
 | Storage | `src/utils/storage.js` | Owns all user data in AsyncStorage, under per-user keys. (Two small UI preferences, the onboarding flag and the edge-panel position, are stored by their own contexts.) |
-| Sync | `src/utils/firebaseStorage.js` | Optional Firestore reads and writes. Never called directly by screens. |
+| Sync | `src/utils/firebaseStorage.js` | Optional Firestore reads and writes under the signed-in user's uid. Never called directly by screens. |
+| Cloud identity | `src/utils/cloudAuth.js`, `src/utils/cloudAccount.js` | Firebase Authentication session, and restoring an account on a new device. |
 | Calculations | `src/utils/*Calculations.js`, `formatters.js` | Pure functions: streaks, volume, estimated 1RM, progress to goal. |
 
 ## Data flow
@@ -37,7 +38,7 @@ A typical write (logging a weight):
 
 1. The Records screen builds the updated entry list and calls `saveEntries` in `storage.js`.
 2. `storage.js` writes the list to AsyncStorage under `gym_entries_<username>`. Only this local write is awaited, so the UI never waits on the network.
-3. In the background, `firebaseStorage.js` upserts the same entry to Firestore. If Firebase is not configured, this is a no-op that returns immediately.
+3. In the background, `firebaseStorage.js` upserts the same entry to Firestore. If Firebase is not configured, or no cloud account is signed in, this is a no-op that returns immediately.
 4. The screen updates its React state and re-renders.
 
 A typical read (opening the Stats screen):
@@ -78,26 +79,50 @@ Streaks (`src/utils/streakCalculations.js`): weeks run Monday to Sunday, a week 
 
 ## Sync (optional Firebase)
 
-`src/config/firebase.js` reads six `EXPO_PUBLIC_FIREBASE_*` variables. If `apiKey`, `projectId` and `appId` are not all set, `db` is `null`, every Firestore call in `firebaseStorage.js` returns early, and the app behaves as a purely local app. There is no Firebase Auth.
+`src/config/firebase.js` reads six `EXPO_PUBLIC_FIREBASE_*` variables. If `apiKey`, `projectId` and `appId` are not all set, `db` and `auth` are `null`, every Firestore call in `firebaseStorage.js` returns early, and the app behaves as a purely local app.
 
-Firestore layout:
+### Identity
 
-```text
-users/{username}                  profile document (password field is stripped before upload)
-users/{username}/entries/{id}
-users/{username}/workoutLogs/{id}
-users/{username}/bodyMeasurements/{id}
+The app keeps its own username + password accounts. When Firebase is configured, each one is also a Firebase Authentication email/password account (`src/utils/cloudAuth.js`):
+
+- The email is synthetic and never mailed: `u<hex of the lowercased UTF-8 username>@users.gymtracker.invalid` (`.invalid` is a reserved TLD). Hex keeps any username a valid email local part, which caps usernames at 31 bytes. The cloud password is the account password (Firebase needs 6+ characters).
+- The Firebase session is **in memory only** (`inMemoryPersistence`). On launch the app signs in again with the credentials stored on the device, so no Firebase token is written to disk.
+- `cloudAuth.js` tracks the signed-in `{ uid, username }`. Every Firestore helper checks that the username in the request is the one signed in, so a stale or mismatched call can never touch another account's path.
+
+```mermaid
+flowchart TD
+    SU["Sign up"] --> C1["createUser in Firebase Auth"]
+    C1 -- "username taken" --> E["rejected: choose another"]
+    C1 -- "ok, or offline" --> L["local account created"]
+    LG["Log in"] --> M{"local account matches?"}
+    M -- yes --> ENS["ensureCloudSession (background):<br/>sign in, or create the cloud account if missing"]
+    M -- no --> CL["restoreAccountFromCloud:<br/>sign in to Firebase, download profile + data"]
+    CL --> L
+    ENS --> SY["syncAllUserData: push local, pull cloud"]
 ```
 
-What actually syncs today:
+Cases `ensureCloudSession` handles: an older local account that has no cloud account yet (created now), an account made while offline (created on the next launch), and a cloud account whose password differs from the local one (for example after "Forgot password", which is local-only). In that last case sync is **paused** for the account: the app keeps working locally and nothing is uploaded.
+
+### Firestore layout and rules
+
+```text
+users/{uid}                       profile document (no password; the personalRecords map lives here too)
+users/{uid}/entries/{id}
+users/{uid}/workoutLogs/{id}
+users/{uid}/bodyMeasurements/{id}
+```
+
+`firestore.rules` allows a signed-in user to read, write and delete only under their own `uid`, rejects a `password` field on the profile, only allows those three subcollections, and denies everything else (including all unauthenticated access and any username-keyed document from the earlier, pre-Auth layout).
+
+What syncs:
 
 | Data | Uploaded | Downloaded and merged |
 | --- | :---: | :---: |
-| Profile (without password) | yes | no |
+| Profile (without password) | yes | yes |
 | Weight entries | yes | yes |
 | Workout logs | yes | yes |
-| Personal records | no (code exists, not wired up) | yes |
-| Body measurements | no (code exists, not wired up) | yes |
+| Personal records | yes | yes |
+| Body measurements | yes | yes |
 | Workout templates, custom exercises | no | no |
 
 Rules the sync layer follows:
@@ -105,14 +130,17 @@ Rules the sync layer follows:
 - **Local first.** Every write hits AsyncStorage before anything goes to the network, and cloud failures are logged and ignored.
 - **Merge by id, cloud wins.** On load, cloud records are merged into local ones by `id`; on a clash the cloud copy replaces the local one.
 - **Upsert only.** Bulk saves use `setDoc(..., { merge: true })` per record and never delete cloud documents. Deleting an entry calls an explicit Firestore delete.
-- **Demo mode never syncs.** `setCloudSyncEnabled(false)` is called on entering demo mode, and `getUserDocRef` throws for the demo user as a second guard.
+- **Full sync on connect.** After sign-in (launch, login or restore) `syncAllUserData` uploads local data and merges the cloud copy back.
+- **Demo mode never syncs.** `setCloudSyncEnabled(false)` is called on entering demo mode, `getUserDocRef` throws for the demo user as a second guard, and a restored cloud profile cannot claim the reserved name.
 
 Known gaps (also listed under "What I'd improve next" in the README):
 
 - Because the merge is a union by id, something deleted on one device while offline can come back from the cloud on the next load. Workout logs have no delete path at all.
 - Edits are last-writer-wins with no per-record version check.
-- `syncAllUserData` / `syncAllDataToFirebase` exist but nothing calls them.
+- "Forgot password" is local-only (a cloud password change needs the old password or an email link), so it pauses sync for that account.
+- Usernames are first come, first served, so a name can be taken by someone else before its owner signs up.
 - `storage.js` and `firebaseStorage.js` import each other. It works because the cross-calls only happen inside functions at runtime, but it is a cycle worth removing.
+- The native (Android/iOS) path uses the same in-memory Firebase auth as web; it has not been exercised in this repository's tests, which ran through the web build.
 
 ## Navigation
 
@@ -142,7 +170,7 @@ NotificationProvider > OnboardingProvider > SafeAreaProvider > GestureHandlerRoo
 
 ## Auth and demo mode
 
-**Auth** is intentionally simple: usernames and passwords are stored in `gym_users` on the device, and `current_user` remembers who is signed in. It is a convenience for separating profiles on one phone, not a security boundary. Passwords are never uploaded to Firestore. Replacing it with real authentication is the first item in the README's improvement list.
+**Auth** has two layers. Locally, usernames and passwords are stored in `gym_users` on the device and `current_user` remembers who is signed in; that is a convenience for separating profiles on one phone, not a security boundary (the password is plain text, because the app needs it to sign in to Firebase again). When Firebase is configured, the same credentials back a Firebase Authentication account, and that is what the Firestore rules trust. Passwords are never uploaded to Firestore. `AuthContext` exposes a `cloudStatus` (`off`, `idle`, `connecting`, `connected`, `paused`).
 
 **Demo mode** (`src/demo/*`) lets anyone try the app with no sign-up:
 

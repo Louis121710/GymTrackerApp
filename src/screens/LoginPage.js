@@ -17,6 +17,15 @@ import { loadUsers, saveUsers, resetPassword } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
 import { alert } from '../utils/alert';
 import { isDemoUser } from '../demo/constants';
+import {
+  isCloudAuthAvailable,
+  checkCloudCredentials,
+  signUpToCloud,
+  MIN_CLOUD_PASSWORD_LENGTH,
+  MAX_CLOUD_USERNAME_BYTES,
+} from '../utils/cloudAuth';
+import { restoreAccountFromCloud } from '../utils/cloudAccount';
+import { buildNewUser } from '../utils/userRecord';
 import styles from './LoginPage.styles';
 
 const LoginPage = () => {
@@ -30,23 +39,44 @@ const LoginPage = () => {
   const [resetEmail, setResetEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const handleAuth = async () => {
+    if (busy) return;
     if (!username.trim() || !password.trim()) {
       alert('Error', 'Please fill in all fields');
       return;
     }
 
+    setBusy(true);
     try {
       const users = await loadUsers();
 
       if (isLogin) {
         const user = users.find(u => u.username === username && u.password === password);
         if (user) {
-          await login(username);
-        } else {
-          alert('Error', 'Invalid username or password');
+          await login(username, password);
+          return;
         }
+
+        // Not an account on this device: if cloud sync is configured, it may be an
+        // account created on another device.
+        if (isCloudAuthAvailable()) {
+          const restored = await restoreAccountFromCloud(username, password);
+          if (restored.ok) {
+            await login(restored.username, password, { cloudReady: true });
+            return;
+          }
+          if (restored.reason === 'offline') {
+            alert('Offline', 'This account is not on this device yet, and the cloud could not be reached. Connect to the internet and try again.');
+            return;
+          }
+          if (restored.reason === 'throttled') {
+            alert('Error', 'Too many attempts. Please wait a little and try again.');
+            return;
+          }
+        }
+        alert('Error', 'Invalid username or password');
       } else {
         if (isDemoUser(username.trim())) {
           alert('Error', 'That username is reserved');
@@ -58,35 +88,45 @@ const LoginPage = () => {
           return;
         }
 
-        const newUser = {
-          username,
-          password,
-          email: email || '',
-          height: '',
-          age: '',
-          goalWeight: '75',
-          goal: 'lose_weight',
-          bio: '',
-          website: '',
-          instagram: '',
-          twitter: '',
-          profileVisibility: 'public',
-          memberSince: Date.now(),
-          bodyFat: '',
-          chest: '',
-          waist: '',
-          hips: '',
-          biceps: '',
-          thighs: ''
-        };
+        // With cloud sync configured, the username + password also become the cloud
+        // account, which has a few extra limits.
+        const cloudOn = isCloudAuthAvailable();
+        if (cloudOn) {
+          const problem = checkCloudCredentials(username, password);
+          if (problem === 'bad-username') {
+            alert('Error', `Username must be at most ${MAX_CLOUD_USERNAME_BYTES} characters`);
+            return;
+          }
+          if (problem === 'weak-password') {
+            alert('Error', `Password must be at least ${MIN_CLOUD_PASSWORD_LENGTH} characters long`);
+            return;
+          }
+        }
+
+        let cloudReady = false;
+        if (cloudOn) {
+          const created = await signUpToCloud(username, password);
+          if (created.ok) {
+            cloudReady = true;
+          } else if (created.reason === 'taken') {
+            alert('Error', 'That username is already taken. If it is your account, switch to Login.');
+            return;
+          }
+          // Any other failure (e.g. offline): the account is still created on this
+          // device and linked to the cloud the next time the app can reach it.
+        }
+
+        const newUser = buildNewUser({ username, password, email });
 
         await saveUsers([...users, newUser]);
-        await login(username);
+        await login(username, password, { cloudReady });
         // New users will be automatically redirected to SetupPage by MainTabs
       }
     } catch (error) {
       // Auth error handled by Alert
       alert('Error', 'Authentication failed');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -117,7 +157,10 @@ const LoginPage = () => {
     const result = await resetPassword(resetUsername, resetEmail, newPassword);
     
     if (result.success) {
-      alert('Success', result.message, [
+      const note = isCloudAuthAvailable()
+        ? ' Note: this changes the password on this device only. Cloud sync keeps using the password you signed up with, so it stays paused for this account until you sign in with that one.'
+        : '';
+      alert('Success', result.message + note, [
         {
           text: 'OK',
           onPress: () => {
@@ -255,7 +298,7 @@ const LoginPage = () => {
                   style={styles.buttonGradient}
                 >
                   <Text style={styles.authButtonText}>
-                    {isLogin ? 'Login' : 'Sign Up'}
+                    {busy ? 'Please wait...' : isLogin ? 'Login' : 'Sign Up'}
                   </Text>
                   <MaterialCommunityIcons name="arrow-right" size={20} color={appStyle.colors.text} style={styles.buttonIcon} />
                 </LinearGradient>

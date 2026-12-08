@@ -5,7 +5,7 @@
 ![Expo SDK 54](https://img.shields.io/badge/Expo%20SDK-54-000020?logo=expo)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Web-blue)
 
-**An offline-first workout and body-weight tracker for Android, iOS and the web, built with React Native and Expo, with optional Firebase sync.**
+**An offline-first workout and body-weight tracker for Android, iOS and the web, built with React Native and Expo, with optional Firebase cloud sync.**
 
 Log your weight, build workout templates, run a timed workout with a rest timer, and watch your streaks, personal records and charts fill in. Everything is stored on the device, so it works with no account and no network.
 
@@ -25,7 +25,7 @@ Log your weight, build workout templates, run a timed workout with a rest timer,
 - **Edge panel**: a draggable side handle that opens quick actions (Add Record, Start Workout, View Stats, Profile) on the Home, Records and Workout screens.
 - **Reminders** (Android and iOS): daily weight reminder, creatine reminder, and conditional evening nudges if you have not logged yet. Skipped on web.
 - **Onboarding tour** for first-time users.
-- **Optional cloud sync** via Firebase Firestore. The app is fully functional without it.
+- **Optional cloud sync** with Firebase Authentication and Firestore. Each account's data is stored under its own user id (locked down by [`firestore.rules`](firestore.rules)), and an account can be restored on another device. The app is fully functional without it.
 
 ## Screenshots
 
@@ -47,7 +47,7 @@ Taken from the web build in demo mode on a phone-sized viewport, so every screen
 | Navigation | React Navigation (bottom tabs with a custom tab bar) |
 | State | React Context + custom hooks |
 | Local storage | `@react-native-async-storage/async-storage` |
-| Cloud sync (optional) | Firebase Firestore (`firebase` JS SDK) |
+| Cloud sync (optional) | Firebase Authentication + Firestore (`firebase` JS SDK) |
 | Charts | `react-native-chart-kit` on `react-native-svg` |
 | UI | `react-native-paper` theming, `expo-linear-gradient`, `@expo/vector-icons`, Inter font |
 | Native features | `expo-notifications`, `expo-image-picker`, `react-native-gesture-handler` |
@@ -137,6 +137,7 @@ GymTrackerApp/
 ├── eas.json                     # EAS Build profiles (APK / AAB / iOS)
 ├── eslint.config.mjs            # ESLint 9 flat config
 ├── .env.example                 # Optional Firebase variables
+├── firestore.rules              # Firestore security rules (per-user access)
 ├── .github/workflows/
 │   ├── lint.yml                 # CI: lint on every push
 │   └── deploy-web.yml           # Publishes the web demo to GitHub Pages
@@ -154,7 +155,7 @@ GymTrackerApp/
     ├── context/                 # Auth, profile, alerts, notifications, onboarding, edge panel
     ├── hooks/                   # Data hooks (entries, workouts, home stats, timers)
     ├── navigation/              # Bottom-tab navigator
-    ├── utils/                   # Storage, Firebase sync, streak / progress / volume maths
+    ├── utils/                   # Storage, Firebase auth + sync, streak / progress / volume maths
     ├── config/firebase.js       # Optional Firebase init from env vars
     ├── constants/               # Exercise library, quotes
     └── demo/                    # Demo-mode sample data and lifecycle
@@ -167,18 +168,27 @@ For how the pieces fit together, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.m
 Skip this section if you just want to run the app. Without Firebase it stores everything on the device.
 
 1. In the [Firebase console](https://console.firebase.google.com), create a project and add a **Firestore Database**.
-2. Under **Project settings → Your apps**, register a **Web app** and copy its config values.
-3. Copy `.env.example` to `.env` and fill in the six `EXPO_PUBLIC_FIREBASE_*` values.
-4. Restart the dev server with a clean cache: `npx expo start -c`.
+2. Under **Authentication → Sign-in method**, enable **Email/Password**. The app turns each username into a synthetic, never-mailed address (`u<hex>@users.gymtracker.invalid`), so no real email is needed or collected.
+3. Under **Firestore → Rules**, paste the contents of [`firestore.rules`](firestore.rules) and **Publish**. Without this step the database is either open to everyone or closed to everyone, depending on the mode you picked.
+4. Under **Project settings → Your apps**, register a **Web app** and copy its config values.
+5. Copy `.env.example` to `.env` and fill in the six `EXPO_PUBLIC_FIREBASE_*` values.
+6. Restart the dev server with a clean cache: `npx expo start -c`.
 
-Sync turns itself on only when `apiKey`, `projectId` and `appId` are all set. Passwords are never uploaded, and demo mode never syncs.
+Sync turns itself on only when `apiKey`, `projectId` and `appId` are all set. Demo mode never syncs.
 
-**Please read before using real data.** This app has its own simple on-device login and does not use Firebase Authentication, so Firestore security rules cannot restrict data per user. Use a throwaway Firebase project and do not store anything sensitive in it. Real per-user auth is the first item in the list below.
+**How it works.** Signing up also creates a Firebase Authentication account (username + the same password). Data is mirrored to `users/{uid}` in Firestore, and the rules let a signed-in user read and write only their own `uid`. Logging in with a username this device has never seen falls back to the cloud account, so the profile and workouts are restored on a new phone. Passwords are never written to Firestore (the rules reject them too). The Firebase web config is public by design; the rules are what protect the data.
+
+**Limits worth knowing:**
+
+- The device still keeps the password in plain text (that is how it signs in to Firebase again on launch), so the local login is a convenience, not a vault.
+- "Forgot password" only changes the password on that device. The cloud account keeps the password you signed up with, so cloud sync pauses for that account until you use the original one. There is no email reset because no real email is stored.
+- With cloud sync on, usernames are unique case-insensitively (first come, first served), at most 31 bytes, and passwords need 6+ characters.
+- If you sign up while offline, the cloud account is created the next time the app can reach Firebase.
 
 ## What I'd improve next
 
-- **Real authentication.** Replace the demo-grade local username/password (stored in plain text on the device) with Firebase Auth or hashed credentials in `expo-secure-store`, then lock Firestore rules to the signed-in user.
-- **Finish the sync layer.** Custom workouts, custom exercises, personal records and body measurements are not uploaded yet. Conflict handling is "cloud wins"; per-record timestamps would be safer.
+- **Harden the credentials.** Keep a persisted Firebase session in `expo-secure-store` instead of the plain-text on-device password, and add a proper email-based password reset (which needs a real email address).
+- **Finish the sync layer.** Custom workouts and custom exercises are not uploaded yet. Conflict handling is "cloud wins"; per-record timestamps would be safer.
 - **Automated tests.** The streak, volume and 1RM calculations in `src/utils` are pure functions and the obvious place to start with Jest.
 - **TypeScript.** Typed data shapes for entries, workout templates and logs would catch a class of bugs the linter cannot.
 - **Smaller screens.** Several screens are large and would read better split into hooks plus presentational components.

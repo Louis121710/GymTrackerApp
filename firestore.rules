@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// Gym Tracker - Firestore security rules.
+//
+// Each signed-in user (Firebase Authentication, see src/utils/cloudAuth.js) can read and
+// write ONLY the documents under users/{their own uid}. Everything else is denied,
+// including all access without signing in.
+//
+// Deploy: Firebase console > Firestore Database > Rules (paste + Publish), or
+//   npx firebase-tools deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Profile document: users/{uid}
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      // The app never uploads passwords; refuse them here as well.
+      allow create, update: if isOwner(uid) && !('password' in request.resource.data);
+
+      // Workout data: users/{uid}/{entries | workoutLogs | bodyMeasurements}/{id}
+      match /{collection}/{docId} {
+        allow read, write: if isOwner(uid)
+          && collection in ['entries', 'workoutLogs', 'bodyMeasurements'];
+      }
+    }
+
+    // Default: deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

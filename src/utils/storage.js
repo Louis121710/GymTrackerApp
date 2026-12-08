@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as firebaseStorage from './firebaseStorage';
+import { getCloudUser } from './cloudAuth';
 
 // User-specific workout entries functions
 export const loadEntries = async (username = null) => {
@@ -140,12 +141,14 @@ export const saveUsers = async (users) => {
     // Save locally first
     await AsyncStorage.setItem('gym_users', JSON.stringify(users));
     
-    // Sync each user profile to Firebase in background
-    users.forEach(user => {
-      if (user.username) {
-        firebaseStorage.saveUserProfileToFirebase(user, user.username).catch(console.error);
-      }
-    });
+    // Mirror the signed-in cloud account's profile to Firebase in the background.
+    // (Other accounts on this device have no cloud session, and the password is never
+    // uploaded - see saveUserProfileToFirebase.)
+    const cloudUser = getCloudUser();
+    const cloudProfile = cloudUser && users.find(user => user.username === cloudUser.username);
+    if (cloudProfile) {
+      firebaseStorage.saveUserProfileToFirebase(cloudProfile, cloudProfile.username).catch(console.error);
+    }
   } catch (e) {
     console.error('Save users error:', e);
   }
@@ -233,13 +236,8 @@ export const updateUserProfile = async (username, updates) => {
     const updatedUsers = users.map(user =>
       user.username === username ? { ...user, ...updates } : user
     );
+    // saveUsers also mirrors the profile to the cloud for the signed-in account
     await saveUsers(updatedUsers);
-    
-    // Also update directly in Firebase
-    const updatedUser = updatedUsers.find(u => u.username === username);
-    if (updatedUser) {
-      firebaseStorage.saveUserProfileToFirebase(updatedUser, username).catch(console.error);
-    }
   } catch (e) {
     console.error('Update user profile error:', e);
   }
@@ -546,6 +544,9 @@ export const savePersonalRecords = async (records, username = null) => {
     }
     const key = `personal_records_${username}`;
     await AsyncStorage.setItem(key, JSON.stringify(records));
+
+    // Mirror to Firebase in the background (no-op without a cloud session)
+    firebaseStorage.savePersonalRecordsToFirebase(records, username).catch(console.error);
   } catch (e) {
     console.error('Save personal records error:', e);
   }
@@ -713,6 +714,9 @@ export const saveBodyMeasurements = async (measurements, username = null) => {
     }
     const key = `body_measurements_${username}`;
     await AsyncStorage.setItem(key, JSON.stringify(measurements));
+
+    // Mirror to Firebase in the background (no-op without a cloud session)
+    firebaseStorage.saveBodyMeasurementsToFirebase(measurements, username).catch(console.error);
   } catch (e) {
     console.error('Save body measurements error:', e);
   }

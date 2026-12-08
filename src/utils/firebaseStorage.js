@@ -10,7 +10,15 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { getCurrentUser } from './storage';
+import { getCloudUser } from './cloudAuth';
 import { isDemoUser } from '../demo/constants';
+
+/**
+ * Cloud layout (see firestore.rules): everything lives under users/{uid}, where uid is the
+ * Firebase Authentication uid of the signed-in cloud session. The `userId` arguments in
+ * this file are the app's own usernames (the local storage keys); they are only used to
+ * check the request is for the account that is signed in to the cloud.
+ */
 
 // Cloud sync can be switched off at runtime (demo mode never syncs).
 let cloudSyncEnabled = true;
@@ -18,9 +26,10 @@ export const setCloudSyncEnabled = (enabled) => {
   cloudSyncEnabled = enabled;
 };
 
-// Firebase is optional: it is only used when configured AND sync is enabled
+// Firebase is optional: it is only used when configured, sync is enabled and a cloud
+// account is signed in (otherwise every call below quietly does nothing).
 const isFirebaseAvailable = () => {
-  return db !== null && db !== undefined && cloudSyncEnabled;
+  return db !== null && db !== undefined && cloudSyncEnabled && getCloudUser() !== null;
 };
 
 // Helper to get user's Firestore document reference
@@ -37,7 +46,11 @@ const getUserDocRef = async (userId = null) => {
   if (isDemoUser(userId)) {
     throw new Error('Demo data is never synced to the cloud');
   }
-  return doc(db, 'users', userId);
+  const cloudUser = getCloudUser();
+  if (!cloudUser || cloudUser.username !== userId) {
+    throw new Error('Not signed in to the cloud as this user');
+  }
+  return doc(db, 'users', cloudUser.uid);
 };
 
 // Helper to get user's subcollection reference
@@ -119,7 +132,9 @@ export const saveUserProfileToFirebase = async (userData, userId = null) => {
   }
 };
 
-export const loadUserProfileFromFirebase = async (userId = null) => {
+// With { strict: true } a failed read throws instead of returning null, so a caller can
+// tell "no profile stored yet" apart from "could not reach the cloud".
+export const loadUserProfileFromFirebase = async (userId = null, { strict = false } = {}) => {
   try {
     if (!isFirebaseAvailable()) {
       return null;
@@ -141,6 +156,7 @@ export const loadUserProfileFromFirebase = async (userId = null) => {
     }
     return null;
   } catch (error) {
+    if (strict) throw error;
     console.error('Error loading user profile from Firebase:', error);
     return null;
   }
@@ -578,9 +594,14 @@ export const syncAllDataFromFirebase = async (userId = null) => {
     }
 
     if (userProfile) {
+      // Only profile fields are merged: not the cloud-only bookkeeping, and never the
+      // username or password (those stay as they are on this device).
+      const {
+        updatedAt, personalRecords: cloudPersonalRecords, password, username, ...profileFields
+      } = userProfile;
       const users = await (await import('./storage')).loadUsers();
       const updatedUsers = users.map(u => 
-        u.username === userId ? { ...u, ...userProfile } : u
+        u.username === userId ? { ...u, ...profileFields } : u
       );
       await saveUsers(updatedUsers);
     }
