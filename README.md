@@ -29,15 +29,15 @@ Log your weight, build workout templates, run a timed workout with a rest timer,
 
 ## Screenshots
 
-<!-- TODO: add the images below (see docs/screenshots/README.md for sizes and names). -->
+Taken from the web build in demo mode on a phone-sized viewport, so every screen is filled with sample data.
 
 | Home | Records | Workout |
 | :---: | :---: | :---: |
 | ![Home](docs/screenshots/home.png) | ![Records](docs/screenshots/records.png) | ![Workout](docs/screenshots/workout.png) |
 
-| Stats | Profile | Demo mode |
+| Stats | Profile | Try demo |
 | :---: | :---: | :---: |
-| ![Stats](docs/screenshots/stats.png) | ![Profile](docs/screenshots/profile.png) | ![Demo mode](docs/screenshots/demo.png) |
+| ![Stats](docs/screenshots/stats.png) | ![Profile](docs/screenshots/profile.png) | ![Login screen with the Try demo button](docs/screenshots/demo.png) |
 
 ## Tech stack
 

@@ -1,14 +1,16 @@
 # Screenshots
 
-The main README links to these images. Drop PNG files here with exactly these names:
+These images are used by the main README.
 
-| File | Screen | Tip |
-| --- | --- | --- |
-| `home.png` | Home dashboard | Use demo mode so streaks and stats are filled in |
-| `records.png` | Records list | |
-| `workout.png` | A workout template or the active-workout view | |
-| `stats.png` | Stats charts | |
-| `profile.png` | Profile and activity calendar | |
-| `demo.png` | Any screen with the "Demo mode" banner visible | |
+| File | Screen |
+| --- | --- |
+| `home.png` | Home dashboard |
+| `records.png` | Records history (with Edit and Delete) |
+| `workout.png` | Saved workout templates |
+| `stats.png` | Stats: weight trend chart |
+| `profile.png` | Profile and activity calendar |
+| `demo.png` | Login screen with the **Try demo** button |
 
-Suggested size: a phone-shaped capture, about 1080 x 2340 px (or any 9:19.5 ratio), under 300 KB each. In a browser, open the web build, switch to a phone viewport in dev tools, and take the screenshot there.
+They were captured from the web build (`npm run web`) in demo mode, using a phone-sized viewport of 390 x 844 at 2x (780 x 1688 px). The orange demo banner was hidden on the five in-app screens so they look like the normal app.
+
+To retake them: start the web build, press **Try demo**, resize the browser to a phone viewport, and save each screen as a PNG with the file name above.

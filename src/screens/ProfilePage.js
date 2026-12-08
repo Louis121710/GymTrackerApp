@@ -388,8 +388,8 @@ const ProfilePage = () => {
     const diffTime = now - date;
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
     
-    if (diffDays < 30) return `Member for ${diffDays} days`;
-    if (diffDays < 365) return `Member for ${Math.floor(diffDays / 30)} months`;
+    if (diffDays < 30) return `Member for ${diffDays} ${diffDays === 1 ? 'day' : 'days'}`;
+    if (diffDays < 365) return `Member for ${Math.floor(diffDays / 30)} ${Math.floor(diffDays / 30) === 1 ? 'month' : 'months'}`;
     return `Member since ${date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
   };
 

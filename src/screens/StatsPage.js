@@ -877,7 +877,7 @@ const StatsPage = () => {
           <View style={styles.insightItem}>
             <MaterialCommunityIcons name="lightbulb" size={16} color="#FFD700" />
             <Text style={styles.insightText}>
-              {filteredData.length} workouts recorded in the last {timeRange}
+              {filteredData.length} workouts recorded {timeRange === 'all' ? 'so far' : `in the last ${timeRange}`}
             </Text>
           </View>
           <View style={styles.insightItem}>
