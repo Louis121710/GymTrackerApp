@@ -167,11 +167,6 @@ const CustomWorkoutPage = () => {
   };
 
   // Workout logging functions
-  const startWorkout = () => {
-    workoutTimer.startWorkout();
-    setViewMode('log');
-  };
-
   const finishWorkout = async () => {
     const safeExercises = Array.isArray(workoutEditing.editingWorkoutExercises) ? workoutEditing.editingWorkoutExercises : [];
     

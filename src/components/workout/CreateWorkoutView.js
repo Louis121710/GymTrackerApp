@@ -7,7 +7,6 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Refres
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import appStyle from '../../../appStyle';
-import { DAYS_OF_WEEK, WORKOUT_TYPES } from '../../constants/exercises';
 import ExerciseItem from '../features/ExerciseItem';
 
 const CreateWorkoutView = ({

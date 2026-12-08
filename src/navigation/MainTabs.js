@@ -11,6 +11,7 @@ import StatsPage from '../screens/StatsPage';
 import ProfilePage from '../screens/ProfilePage';
 import CustomWorkoutPage from '../screens/CustomWorkoutPage';
 import SetupPage from '../screens/SetupPage';
+import DemoBanner from '../components/ui/DemoBanner';
 import appStyle from '../../appStyle';
 import { useAuth } from '../context/AuthContext';
 import { useUserProfile } from '../context/UserProfileContext';
@@ -19,7 +20,7 @@ import { isProfileComplete } from '../utils/storage';
 const Tab = createBottomTabNavigator();
 
 const MainTabs = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, isDemo, exitDemo } = useAuth();
   const { profile } = useUserProfile();
   const insets = useSafeAreaInsets();
   const [profileComplete, setProfileComplete] = useState(false);
@@ -167,78 +168,60 @@ const MainTabs = () => {
   };
 
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName;
-
-          if (route.name === 'Home') {
-            iconName = 'home';
-          } else if (route.name === 'AddRecord') {
-            iconName = 'plus-box';
-          } else if (route.name === 'CustomWorkout') {
-            iconName = 'dumbbell';
-          } else if (route.name === 'Stats') {
-            iconName = 'chart-line';
-          } else if (route.name === 'Profile') {
-            iconName = 'account';
-          } else if (route.name === 'Login') {
-            iconName = 'login';
-          } else if (route.name === 'Setup') {
-            iconName = 'account-check';
-          }
-
-          return null; // We'll handle icons in custom tab bar
-        },
-        tabBarActiveTintColor: '#FFFFFF',
-        tabBarInactiveTintColor: appStyle.colors.textSecondary,
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          marginTop: 2,
-        },
-        tabBarStyle: {
-          display: 'none', // Hide default tab bar, we use custom one
-        },
-        headerShown: false,
-      })}
-      tabBar={(props) => (user && profileComplete ? <CustomTabBar {...props} /> : null)}
-    >
-      {user ? (
-        // Authenticated user - check if profile is complete
-        profileComplete ? (
-          // Profile complete - show main app tabs
-          <>
-            <Tab.Screen name="Home" component={HomePage} />
+    <View style={{ flex: 1 }}>
+      {isDemo && <DemoBanner onExit={exitDemo} />}
+      <Tab.Navigator
+        screenOptions={({ route }) => ({
+          tabBarActiveTintColor: '#FFFFFF',
+          tabBarInactiveTintColor: appStyle.colors.textSecondary,
+          tabBarLabelStyle: {
+            fontSize: 11,
+            fontWeight: '600',
+            marginTop: 2,
+          },
+          tabBarStyle: {
+            display: 'none', // Hide default tab bar, we use custom one
+          },
+          headerShown: false,
+        })}
+        tabBar={(props) => (user && profileComplete ? <CustomTabBar {...props} /> : null)}
+      >
+        {user ? (
+          // Authenticated user - check if profile is complete
+          profileComplete ? (
+            // Profile complete - show main app tabs
+            <>
+              <Tab.Screen name="Home" component={HomePage} />
+              <Tab.Screen 
+                name="AddRecord" 
+                component={AddRecordPage}
+                options={{ tabBarLabel: 'Records' }}
+              />
+              <Tab.Screen 
+                name="CustomWorkout" 
+                component={CustomWorkoutPage}
+                options={{ tabBarLabel: 'Workout' }}
+              />
+              <Tab.Screen name="Stats" component={StatsPage} />
+              <Tab.Screen name="Profile" component={ProfilePage} />
+            </>
+          ) : (
+            // Profile incomplete - show setup page (no tab bar)
             <Tab.Screen 
-              name="AddRecord" 
-              component={AddRecordPage}
-              options={{ tabBarLabel: 'Records' }}
+              name="Setup" 
+              component={SetupPage}
+              options={{ 
+                tabBarLabel: 'Setup',
+                tabBarStyle: { display: 'none' } // Hide tab bar on setup page
+              }}
             />
-            <Tab.Screen 
-              name="CustomWorkout" 
-              component={CustomWorkoutPage}
-              options={{ tabBarLabel: 'Workout' }}
-            />
-            <Tab.Screen name="Stats" component={StatsPage} />
-            <Tab.Screen name="Profile" component={ProfilePage} />
-          </>
+          )
         ) : (
-          // Profile incomplete - show setup page (no tab bar)
-          <Tab.Screen 
-            name="Setup" 
-            component={SetupPage}
-            options={{ 
-              tabBarLabel: 'Setup',
-              tabBarStyle: { display: 'none' } // Hide tab bar on setup page
-            }}
-          />
-        )
-      ) : (
-        // Not authenticated - only show login
-        <Tab.Screen name="Login" component={LoginPage} />
-      )}
-    </Tab.Navigator>
+          // Not authenticated - only show login
+          <Tab.Screen name="Login" component={LoginPage} />
+        )}
+      </Tab.Navigator>
+    </View>
   );
 };
 

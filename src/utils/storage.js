@@ -128,10 +128,10 @@ export const deleteEntry = async (entryId, username = null) => {
 export const loadUsers = async () => {
   try {
     const json = await AsyncStorage.getItem('gym_users');
-    return json ? JSON.parse(json) : [{ username: 'demo', password: 'demo123' }];
+    return json ? JSON.parse(json) : [];
   } catch (e) {
     console.error('Load users error:', e);
-    return [{ username: 'demo', password: 'demo123' }];
+    return [];
   }
 };
 
@@ -741,36 +741,21 @@ export const addBodyMeasurement = async (measurement, username = null) => {
   }
 };
 
-// Social features - followers and following
-export const loadSocialData = async (username = null) => {
-  try {
-    if (!username) {
-      username = await getCurrentUser();
-    }
-    if (!username) {
-      return { followers: [], following: [] };
-    }
-    const key = `social_data_${username}`;
-    const json = await AsyncStorage.getItem(key);
-    return json ? JSON.parse(json) : { followers: [], following: [] };
-  } catch (e) {
-    console.error('Load social data error:', e);
-    return { followers: [], following: [] };
-  }
-};
+// Per-user storage key prefixes (each is followed by the username)
+const USER_DATA_KEY_PREFIXES = [
+  'gym_entries_',
+  'custom_workouts_',
+  'workout_logs_',
+  'personal_records_',
+  'body_measurements_',
+];
 
-export const saveSocialData = async (socialData, username = null) => {
+// Remove all stored data for one user (used to discard demo data when leaving demo mode)
+export const clearUserData = async (username) => {
+  if (!username) return;
   try {
-    if (!username) {
-      username = await getCurrentUser();
-    }
-    if (!username) {
-      console.error('Cannot save social data: no user logged in');
-      return;
-    }
-    const key = `social_data_${username}`;
-    await AsyncStorage.setItem(key, JSON.stringify(socialData));
+    await AsyncStorage.multiRemove(USER_DATA_KEY_PREFIXES.map((prefix) => `${prefix}${username}`));
   } catch (e) {
-    console.error('Save social data error:', e);
+    console.error('Clear user data error:', e);
   }
 };

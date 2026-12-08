@@ -4,8 +4,7 @@
  * Supports swipe gesture to open panel
  */
 import React, { useRef, useEffect, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Animated, PanResponder, Dimensions, Vibration } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { View, StyleSheet, Animated, PanResponder, Dimensions, Vibration } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEdgePanel } from '../../context/EdgePanelContext';
 import appStyle from '../../../appStyle';
@@ -82,15 +81,6 @@ const EdgePanelTrigger = ({ onPress, onSwipeOpen, onEdgeChange }) => {
         if (isLongPressing.current) {
           isDragging.current = true;
           
-          // Calculate new position with bounds
-          const newX = Math.max(
-            -SCREEN_WIDTH + TOUCH_AREA_WIDTH,
-            Math.min(0, panX._offset + gestureState.dx)
-          );
-          const newY = Math.max(
-            0,
-            Math.min(SCREEN_HEIGHT - TOUCH_AREA_HEIGHT, panY._offset + gestureState.dy)
-          );
 
           panX.setValue(gestureState.dx);
           panY.setValue(gestureState.dy);
@@ -132,8 +122,6 @@ const EdgePanelTrigger = ({ onPress, onSwipeOpen, onEdgeChange }) => {
           clearTimeout(longPressTimer.current);
           longPressTimer.current = null;
         }
-
-        const pressDuration = Date.now() - startTime.current;
 
         // If it was a long press and drag, handle movement
         if (isDragging.current && isLongPressing.current) {

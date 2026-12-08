@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Dimensions, TouchableOpacity, FlatList } from '
 import { useIsFocused } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { LineChart, BarChart } from 'react-native-chart-kit';
+import { LineChart } from 'react-native-chart-kit';
 import appStyle from '../../appStyle';
 import { loadEntries, getCurrentUser, loadWorkoutLogs, loadPersonalRecords } from '../utils/storage';
 import StatCard from '../components/ui/StatCard';
@@ -217,18 +217,27 @@ const StatsPage = () => {
       return `${month}/${day}`;
     });
 
-    // Add invisible padding points at start and end to set Y-axis range
-    // These will force the Y-axis to show the desired range without being visible
-    const paddedWeights = [yAxisMin, ...weights, yAxisMax];
-    const paddedLabels = ['', ...labels, ''];
+    // Two single-point, fully transparent series only force the Y-axis range. (Padding the real
+    // series with fake start/end values draws a spurious spike at both ends of the line, and a
+    // two-point helper series would get an area fill; a single point has no area.)
+    const hiddenRangePoint = (value) => ({
+      data: [value],
+      color: () => 'rgba(0, 0, 0, 0)',
+      strokeWidth: 0,
+      withDots: false,
+    });
 
     return {
-      labels: paddedLabels,
-      datasets: [{
-        data: paddedWeights,
-        color: (opacity = 1) => '#FF6B35', // Orange accent from gradient
-        strokeWidth: 3, // Premium line width
-      }],
+      labels,
+      datasets: [
+        {
+          data: weights,
+          color: (opacity = 1) => '#FF6B35', // Orange accent from gradient
+          strokeWidth: 3, // Premium line width
+        },
+        hiddenRangePoint(yAxisMin),
+        hiddenRangePoint(yAxisMax),
+      ],
     };
   };
 
@@ -622,7 +631,6 @@ const StatsPage = () => {
                     withHorizontalLabels={true}
                     withDots={dataPointCount <= 20}
                     fromZero={false}
-                    hidePointsAtIndex={[0, chartData.labels.length - 1]}
                   />
                 ) : (
                   <View style={styles.emptyChart}>

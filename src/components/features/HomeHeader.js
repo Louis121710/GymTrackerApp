@@ -3,6 +3,7 @@ import { View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import appStyle from '../../../appStyle';
+import { displayName } from '../../demo/constants';
 import { getGreeting, getTimeIcon } from '../../utils/formatters';
 import { getProgressText } from '../../utils/progressCalculations';
 import styles from './HomeHeader.styles';
@@ -27,7 +28,7 @@ const HomeHeader = ({ currentUser, stats, goal }) => {
             <MaterialCommunityIcons name={getTimeIcon()} size={20} color="#FFFFFF" />
             <Text style={styles.greeting}>{getGreeting()}</Text>
           </View>
-          <Text style={styles.username}>{currentUser || 'Fitness Warrior'}! 👋</Text>
+          <Text style={styles.username}>{displayName(currentUser) || 'Fitness Warrior'}! 👋</Text>
           <Text style={styles.subtitle}>Today is your day to shine✨</Text>
         </View>
         <View style={styles.statsOverview}>
@@ -64,7 +65,7 @@ const HomeHeader = ({ currentUser, stats, goal }) => {
               {stats.currentWeight}kg / {stats.goalWeight}kg
             </Text>
           </View>
-          <Text style={styles.progressSubtext}>{getProgressText()}</Text>
+          <Text style={styles.progressSubtext}>{getProgressText(stats.currentWeight, stats.goalWeight, goal)}</Text>
         </View>
       )}
     </LinearGradient>

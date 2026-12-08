@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,10 +15,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import appStyle from '../../appStyle';
 import { loadUsers, saveUsers, resetPassword } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
+import { alert } from '../utils/alert';
+import { isDemoUser } from '../demo/constants';
 import styles from './LoginPage.styles';
 
 const LoginPage = () => {
-  const { login } = useAuth();
+  const { login, startDemo } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLogin, setIsLogin] = useState(true);
@@ -32,7 +33,7 @@ const LoginPage = () => {
 
   const handleAuth = async () => {
     if (!username.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill in all fields');
+      alert('Error', 'Please fill in all fields');
       return;
     }
 
@@ -44,11 +45,16 @@ const LoginPage = () => {
         if (user) {
           await login(username);
         } else {
-          Alert.alert('Error', 'Invalid username or password');
+          alert('Error', 'Invalid username or password');
         }
       } else {
+        if (isDemoUser(username.trim())) {
+          alert('Error', 'That username is reserved');
+          return;
+        }
+
         if (users.find(u => u.username === username)) {
-          Alert.alert('Error', 'Username already exists');
+          alert('Error', 'Username already exists');
           return;
         }
 
@@ -80,30 +86,38 @@ const LoginPage = () => {
       }
     } catch (error) {
       // Auth error handled by Alert
-      Alert.alert('Error', 'Authentication failed');
+      alert('Error', 'Authentication failed');
+    }
+  };
+
+  const handleTryDemo = async () => {
+    try {
+      await startDemo();
+    } catch (error) {
+      alert('Error', 'Could not start demo mode');
     }
   };
 
   const handleResetPassword = async () => {
     if (!resetUsername.trim() || !newPassword.trim() || !confirmPassword.trim()) {
-      Alert.alert('Error', 'Please fill in all fields');
+      alert('Error', 'Please fill in all fields');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
+      alert('Error', 'Passwords do not match');
       return;
     }
 
     if (newPassword.length < 4) {
-      Alert.alert('Error', 'Password must be at least 4 characters long');
+      alert('Error', 'Password must be at least 4 characters long');
       return;
     }
 
     const result = await resetPassword(resetUsername, resetEmail, newPassword);
     
     if (result.success) {
-      Alert.alert('Success', result.message, [
+      alert('Success', result.message, [
         {
           text: 'OK',
           onPress: () => {
@@ -117,7 +131,7 @@ const LoginPage = () => {
         }
       ]);
     } else {
-      Alert.alert('Error', result.message);
+      alert('Error', result.message);
     }
   };
 
@@ -265,6 +279,24 @@ const LoginPage = () => {
                   )}
                 </Text>
               </TouchableOpacity>
+
+              {/* Try demo: loads sample data, no account needed */}
+              <View style={styles.demoDivider}>
+                <View style={styles.demoDividerLine} />
+                <Text style={styles.demoDividerText}>or</Text>
+                <View style={styles.demoDividerLine} />
+              </View>
+              <TouchableOpacity
+                style={styles.demoButton}
+                onPress={handleTryDemo}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Try demo with sample data"
+              >
+                <MaterialCommunityIcons name="play-circle-outline" size={22} color={appStyle.colors.accent} />
+                <Text style={styles.demoButtonText}>Try demo</Text>
+              </TouchableOpacity>
+              <Text style={styles.demoHint}>Explore the app with sample data. No account needed.</Text>
             </View>
           </View>
         </ScrollView>

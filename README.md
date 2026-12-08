@@ -1,92 +1,187 @@
-# Gym Tracker App
+# Gym Tracker
 
-A mobile fitness tracking app built with React Native and Expo. Track your workouts, monitor your weight progress, and stay motivated on your fitness journey.
+[![Lint](https://github.com/Louis121710/GymTrackerApp/actions/workflows/lint.yml/badge.svg)](https://github.com/Louis121710/GymTrackerApp/actions/workflows/lint.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Expo SDK 54](https://img.shields.io/badge/Expo%20SDK-54-000020?logo=expo)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Web-blue)
 
-## What It Does
+**An offline-first workout and body-weight tracker for Android, iOS and the web, built with React Native and Expo, with optional Firebase sync.**
 
-This app helps you:
-- **Track your weight** - Log your daily weight and see your progress over time
-- **Record workouts** - Save your workout sessions with exercises, sets, reps, and weights
-- **View statistics** - See charts and graphs of your progress, workout volume, and exercise trends
-- **Set goals** - Define your fitness goals and track how close you are to achieving them
-- **Build routines** - Create custom workout templates for different days of the week
-- **Track streaks** - See how consistent you've been with your fitness routine
+Log your weight, build workout templates, run a timed workout with a rest timer, and watch your streaks, personal records and charts fill in. Everything is stored on the device, so it works with no account and no network.
+
+> **Want to look around without typing anything?** Tap **Try demo** on the login screen. It loads eight weeks of realistic sample data, never touches your real data, and wipes itself when you exit.
+
+---
 
 ## Features
 
-### Home Dashboard
-- Daily motivational quotes
-- Quick stats overview (streaks, total records, longest streak)
-- Quick actions to add records or view stats
+- **Home dashboard**: daily quote, current and longest streak, total records, quick stats and progress towards your goal weight.
+- **Weight records**: log weight with a cardio toggle and notes, browse the history, edit or delete any entry.
+- **Workout templates**: build a plan per weekday, pick muscle groups, and add strength or cardio exercises from a built-in library (or create your own).
+- **Active workout logging**: duration timer, rest-timer modal, per-set weight and reps, and personal-record highlighting while you train.
+- **Stats and charts**: weight trend and training volume charts over a week, month or all-time range, per-exercise stats and personal records (estimated 1RM via the Epley formula).
+- **Streaks**: weeks run Monday to Sunday, and a week counts when you log your weight on at least 3 different days.
+- **Profile**: goals, personal info, activity calendar, body measurements and profile picture.
+- **Edge panel**: a draggable side handle that opens quick actions (Add Record, Start Workout, View Stats, Profile) on the Home, Records and Workout screens.
+- **Reminders** (Android and iOS): daily weight reminder, creatine reminder, and conditional evening nudges if you have not logged yet. Skipped on web.
+- **Onboarding tour** for first-time users.
+- **Optional cloud sync** via Firebase Firestore. The app is fully functional without it.
 
-### Records
-- Add weight entries with optional cardio tracking and notes
-- View your weight history in a clean list
-- Edit or delete previous entries
-- See progress towards your goal weight
+## Screenshots
 
-### Workouts
-- Create custom workout templates
-- Log completed workouts with all exercises, sets, and reps
-- View workout history
-- Track personal records for each exercise
+<!-- TODO: add the images below (see docs/screenshots/README.md for sizes and names). -->
 
-### Statistics
-- Weight progress charts over time
-- Workout volume progression
-- Exercise-specific charts (weight, reps, volume)
-- Personal records tracking
+| Home | Records | Workout |
+| :---: | :---: | :---: |
+| ![Home](docs/screenshots/home.png) | ![Records](docs/screenshots/records.png) | ![Workout](docs/screenshots/workout.png) |
 
-### Profile
-- Set your fitness goals (lose weight, gain muscle, maintain)
-- View your stats and achievements
-- Calendar view showing when you logged workouts or weight
-- Customize your profile information
+| Stats | Profile | Demo mode |
+| :---: | :---: | :---: |
+| ![Stats](docs/screenshots/stats.png) | ![Profile](docs/screenshots/profile.png) | ![Demo mode](docs/screenshots/demo.png) |
 
-## Tech Stack
+## Tech stack
 
-- **React Native** with Expo SDK 54
-- **React Navigation** for navigation
-- **AsyncStorage** for local data storage
-- **Firebase** for cloud sync (optional)
-- **react-native-chart-kit** for charts and graphs
+| Area | Choice |
+| --- | --- |
+| Framework | React Native 0.81, React 19, Expo SDK 54 |
+| Navigation | React Navigation (bottom tabs with a custom tab bar) |
+| State | React Context + custom hooks |
+| Local storage | `@react-native-async-storage/async-storage` |
+| Cloud sync (optional) | Firebase Firestore (`firebase` JS SDK) |
+| Charts | `react-native-chart-kit` on `react-native-svg` |
+| UI | `react-native-paper` theming, `expo-linear-gradient`, `@expo/vector-icons`, Inter font |
+| Native features | `expo-notifications`, `expo-image-picker`, `react-native-gesture-handler` |
+| Web | `react-native-web` |
+| Tooling | ESLint 9 (flat config), GitHub Actions, EAS Build |
 
-## Getting Started
+## Try it
 
-1. Clone the repository
-2. Install dependencies: `npm install`
-3. Start the development server: `npm start`
-4. Scan the QR code with Expo Go app or run on an emulator
+### Live web demo
 
-## Building the App
+**[Open the live demo](https://REPLACE-WITH-LIVE-DEMO-URL)** <!-- TODO: replace with the deployed web build URL -->
 
-To build an APK for Android:
+Tap **Try demo** to explore with sample data.
+
+### Android APK
+
+**[Download the latest APK](https://github.com/Louis121710/GymTrackerApp/releases/latest)** <!-- TODO: attach gym-tracker.apk to a GitHub Release -->
+
+Install it on an Android phone (you may need to allow installs from your browser). The APK runs fully offline unless it was built with Firebase variables.
+
+### Run it locally
+
+You need **Node.js 20.19.4 or newer** (Node 22 LTS recommended) and npm.
+
 ```bash
+git clone https://github.com/Louis121710/GymTrackerApp.git
+cd GymTrackerApp
+npm install
+npm start
+```
+
+Then press `w` for the browser, `a` for an Android emulator, or scan the QR code with the Expo Go app.
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Start the Expo dev server |
+| `npm run web` | Start in the browser |
+| `npm run android` / `npm run ios` | Start on an emulator or simulator |
+| `npm run lint` | Run ESLint (also runs in CI on every push) |
+| `npm run web:build` | Export a static web build to `dist/` |
+| `npm run build:apk` | Cloud-build an installable Android APK with EAS |
+
+`npm install` uses `legacy-peer-deps` (set in `.npmrc`) to avoid peer-dependency conflicts between some packages.
+
+### Build the Android APK
+
+`npm run build:apk` runs `eas build -p android --profile preview` (see [`eas.json`](eas.json)) through `npx`, so you do not need to install the EAS CLI globally. You do need a free [Expo account](https://expo.dev/signup).
+
+```bash
+npx eas-cli@latest login          # once
+npx eas-cli@latest init           # once: links the project to YOUR Expo account
 npm run build:apk
 ```
 
-The app uses EAS Build for production builds. Make sure you have EAS CLI installed and configured.
+When the build finishes, EAS prints a download link for the `.apk`.
 
-## Project Structure
+If you forked this repository, also change `android.package` (and `ios.bundleIdentifier`) in [`app.json`](app.json) from `com.louis121710.gymtracker` to your own identifier before building, because the bundled EAS project ID belongs to the original author.
 
-```
-src/
-  ├── screens/          # Main app screens
-  ├── components/       # Reusable components
-  ├── navigation/       # Navigation setup
-  ├── context/         # React context providers
-  ├── utils/           # Helper functions and storage
-  ├── hooks/           # Custom React hooks
-  └── constants/       # App constants and data
+Other profiles: `npm run build:aab` (Play Store bundle), `npm run build:ios` (needs an Apple Developer account).
+
+To include Firebase sync in a cloud build, add the variables from [`.env.example`](.env.example) to your EAS environment first (`.env` is git-ignored, so EAS never sees it):
+
+```bash
+npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_FIREBASE_API_KEY --value "..." --visibility plaintext
+# ...repeat for the other EXPO_PUBLIC_FIREBASE_* variables
 ```
 
-## Notes
+Skip this step and the APK simply runs offline-only.
 
-- Data is stored locally on your device using AsyncStorage
-- Firebase integration is optional for cloud sync
-- The app supports multiple user accounts with separate data storage
-- All data is stored per-user, so each account has its own workout history and progress
+### Deploy the web build
 
-## License
+```bash
+npm run web:build     # outputs a static site to dist/
+```
 
-This project is for personal use.
+Upload `dist/` to any static host (Netlify, Vercel, Cloudflare Pages). For GitHub Pages, which serves from a sub-path, set `expo.experiments.baseUrl` to `/GymTrackerApp` in `app.json` first.
+
+## Project structure
+
+```text
+GymTrackerApp/
+├── App.js                       # Provider tree and navigation root
+├── appStyle.js                  # Design tokens (colours, spacing)
+├── app.json                     # Expo config
+├── eas.json                     # EAS Build profiles (APK / AAB / iOS)
+├── eslint.config.mjs            # ESLint 9 flat config
+├── .env.example                 # Optional Firebase variables
+├── .github/workflows/lint.yml   # CI: lint on every push
+├── docs/
+│   ├── ARCHITECTURE.md          # Data flow, storage, sync, navigation
+│   └── screenshots/             # README images
+└── src/
+    ├── screens/                 # Home, AddRecord, CustomWorkout, Stats, Profile, Login, Setup
+    ├── components/
+    │   ├── features/            # Cards, edge panel, home widgets
+    │   ├── workout/             # Create / list / log workout views
+    │   ├── modals/              # Exercise, day, rest-timer and edit modals
+    │   ├── onboarding/          # First-run tour
+    │   └── ui/                  # StatCard, EmptyState, StyledAlert, DemoBanner
+    ├── context/                 # Auth, profile, alerts, notifications, onboarding, edge panel
+    ├── hooks/                   # Data hooks (entries, workouts, home stats, timers)
+    ├── navigation/              # Bottom-tab navigator
+    ├── utils/                   # Storage, Firebase sync, streak / progress / volume maths
+    ├── config/firebase.js       # Optional Firebase init from env vars
+    ├── constants/               # Exercise library, quotes
+    └── demo/                    # Demo-mode sample data and lifecycle
+```
+
+For how the pieces fit together, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Firebase setup (optional)
+
+Skip this section if you just want to run the app. Without Firebase it stores everything on the device.
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project and add a **Firestore Database**.
+2. Under **Project settings → Your apps**, register a **Web app** and copy its config values.
+3. Copy `.env.example` to `.env` and fill in the six `EXPO_PUBLIC_FIREBASE_*` values.
+4. Restart the dev server with a clean cache: `npx expo start -c`.
+
+Sync turns itself on only when `apiKey`, `projectId` and `appId` are all set. Passwords are never uploaded, and demo mode never syncs.
+
+**Please read before using real data.** This app has its own simple on-device login and does not use Firebase Authentication, so Firestore security rules cannot restrict data per user. Use a throwaway Firebase project and do not store anything sensitive in it. Real per-user auth is the first item in the list below.
+
+## What I'd improve next
+
+- **Real authentication.** Replace the demo-grade local username/password (stored in plain text on the device) with Firebase Auth or hashed credentials in `expo-secure-store`, then lock Firestore rules to the signed-in user.
+- **Finish the sync layer.** Custom workouts, custom exercises, personal records and body measurements are not uploaded yet. Conflict handling is "cloud wins"; per-record timestamps would be safer.
+- **Automated tests.** The streak, volume and 1RM calculations in `src/utils` are pure functions and the obvious place to start with Jest.
+- **TypeScript.** Typed data shapes for entries, workout templates and logs would catch a class of bugs the linter cannot.
+- **Smaller screens.** Several screens are large and would read better split into hooks plus presentational components.
+- **Data export.** CSV or JSON export and import of your history.
+- **Release automation.** Run tests in CI, publish the web build and attach the APK to GitHub Releases automatically.
+- **Accessibility.** Screen-reader labels and larger-text support across the custom controls.
+
+## Licence
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Louis Venter.

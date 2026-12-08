@@ -2,9 +2,7 @@
  * View component for displaying list of saved custom workouts
  */
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import appStyle from '../../../appStyle';
 import WorkoutCard from '../features/WorkoutCard';
 import EmptyState from '../ui/EmptyState';

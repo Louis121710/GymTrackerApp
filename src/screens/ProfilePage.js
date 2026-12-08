@@ -7,13 +7,13 @@ import {
   TextInput,
   Modal,
   TouchableWithoutFeedback,
-  Image,
-  Platform
+  Image
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import appStyle from '../../appStyle';
+import { displayName, isDemoUser } from '../demo/constants';
 import { 
   getCurrentUser, 
   loadUsers, 
@@ -345,8 +345,7 @@ const ProfilePage = () => {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const imageUri = result.assets[0].uri;
-        console.log('Selected image URI:', imageUri);
-        
+
         // Get current user
         const username = await getCurrentUser();
         if (!username) {
@@ -440,24 +439,30 @@ const ProfilePage = () => {
   };
 
 
-  const ProfileField = ({ field, showEdit = true }) => (
-    <TouchableOpacity
-      style={styles.fieldContainer}
-      onPress={() => isEditing && showEdit && openFieldEditor(field)}
-      activeOpacity={isEditing && showEdit ? 0.7 : 1}
-    >
-      <MaterialCommunityIcons name={fieldData[field]?.icon || 'circle'} size={20} color={appStyle.colors.accent} />
-      <View style={styles.fieldContent}>
-        <Text style={styles.fieldLabel}>{fieldData[field]?.label || field}</Text>
-        <Text style={styles.fieldValue} numberOfLines={1}>
-          {userData[field] || 'Not set'}
-        </Text>
-      </View>
-      {isEditing && showEdit && (
-        <MaterialCommunityIcons name="pencil" size={16} color="#888" />
-      )}
-    </TouchableOpacity>
-  );
+  const ProfileField = ({ field, showEdit = true }) => {
+    // The reserved demo username can't be renamed (it would detach the demo data)
+    const canEdit = isEditing && showEdit && !(field === 'username' && isDemoUser(userData.username));
+    const value = field === 'username' ? displayName(userData[field]) : userData[field];
+
+    return (
+      <TouchableOpacity
+        style={styles.fieldContainer}
+        onPress={() => canEdit && openFieldEditor(field)}
+        activeOpacity={canEdit ? 0.7 : 1}
+      >
+        <MaterialCommunityIcons name={fieldData[field]?.icon || 'circle'} size={20} color={appStyle.colors.accent} />
+        <View style={styles.fieldContent}>
+          <Text style={styles.fieldLabel}>{fieldData[field]?.label || field}</Text>
+          <Text style={styles.fieldValue} numberOfLines={1}>
+            {value || 'Not set'}
+          </Text>
+        </View>
+        {canEdit && (
+          <MaterialCommunityIcons name="pencil" size={16} color="#888" />
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   const CalendarView = () => {
     const days = getDaysInMonth(currentMonth) || [];
@@ -567,9 +572,6 @@ const ProfilePage = () => {
                   console.error('Image load error:', error);
                   setProfilePicture(null);
                 }}
-                onLoad={() => {
-                  console.log('Image loaded successfully');
-                }}
               />
             ) : (
               <View style={styles.avatar}>
@@ -580,7 +582,7 @@ const ProfilePage = () => {
               <MaterialCommunityIcons name="camera" size={24} color="#FFFFFF" />
             </View>
           </TouchableOpacity>
-          <Text style={styles.username}>{userData.username || 'User'}</Text>
+          <Text style={styles.username}>{displayName(userData.username) || 'User'}</Text>
           <Text style={styles.memberSince}>{formatMemberSince()}</Text>
         </LinearGradient>
 

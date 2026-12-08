@@ -9,13 +9,11 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  ScrollView,
-  Dimensions
+  ScrollView
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import appStyle from '../../../appStyle';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const ITEM_HEIGHT = 50;
 const VISIBLE_ITEMS = 5;
 
@@ -104,8 +102,6 @@ const TimePickerModal = ({
     const paddingItems = Array(paddingCount).fill(null);
     const allValues = [...paddingItems, ...values, ...paddingItems];
     
-    // Calculate total content height
-    const totalHeight = allValues.length * ITEM_HEIGHT;
 
     return (
       <View style={styles.pickerColumn}>

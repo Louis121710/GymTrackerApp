@@ -108,6 +108,8 @@ export const NotificationProvider = ({ children }) => {
 
   // Request notification permissions (for local notifications)
   const requestPermissions = async () => {
+    // Local notifications aren't supported on web; skip (also avoids a browser permission prompt on load)
+    if (Platform.OS === 'web') return false;
     try {
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
       let finalStatus = existingStatus;
@@ -291,6 +293,7 @@ export const NotificationProvider = ({ children }) => {
 
   // Cancel conditional reminders when record is logged
   const cancelConditionalReminders = async () => {
+    if (Platform.OS === 'web') return;
     try {
       await Notifications.cancelScheduledNotificationAsync(NOTIFICATION_IDS.WEIGHT_REMINDER_5PM);
       await Notifications.cancelScheduledNotificationAsync(NOTIFICATION_IDS.WEIGHT_REMINDER_10PM);

@@ -5,10 +5,9 @@ import { ThemeProvider } from 'react-native-paper';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Inter_400Regular, Inter_700Bold } from '@expo-google-fonts/inter';
-import './global.css';
 import MainTabs from './src/navigation/MainTabs';
 import appStyle from './appStyle';
-import { AuthProvider } from './src/context/AuthContext';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { UserProfileProvider } from './src/context/UserProfileContext';
 import { EdgePanelProvider } from './src/context/EdgePanelContext';
 import { AlertProvider } from './src/context/AlertContext';
@@ -22,9 +21,15 @@ LogBox.ignoreLogs([
   'expo-notifications` functionality is not fully supported in Expo Go',
 ]);
 
+// First-run tour: only once someone is signed in (never over the login screen, never in demo mode)
+const TourGate = ({ visible, onComplete }) => {
+  const { user, isDemo } = useAuth();
+  return <OnboardingTour visible={visible && !!user && !isDemo} onComplete={onComplete} />;
+};
+
 const AppContent = ({ styleTheme }) => {
   const { initializeNotifications } = useNotifications();
-  const { isComplete, isLoading, completeOnboarding } = useOnboarding();
+  const { isComplete, isLoading } = useOnboarding();
   const [showTour, setShowTour] = useState(false);
 
   useEffect(() => {
@@ -60,7 +65,7 @@ const AppContent = ({ styleTheme }) => {
                   <NavigationContainer theme={styleTheme}>
                     <MainTabs />
                   </NavigationContainer>
-                  <OnboardingTour visible={showTour} onComplete={handleTourComplete} />
+                  <TourGate visible={showTour} onComplete={handleTourComplete} />
                 </AlertProvider>
               </EdgePanelProvider>
             </UserProfileProvider>

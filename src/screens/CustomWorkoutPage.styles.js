@@ -16,23 +16,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...appStyle.shadows.large,
   },
-  header: {
-    paddingTop: 60,
-    paddingBottom: 10,
-    paddingHorizontal: 20,
-  },
-  title: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    fontFamily: appStyle.fonts.bold.fontFamily,
-    marginBottom: 5,
-  },
-  subtitle: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontFamily: appStyle.fonts.regular.fontFamily,
-    fontWeight: '400',
-  },
   scrollView: {
     flex: 1,
     backgroundColor: appStyle.colors.background,

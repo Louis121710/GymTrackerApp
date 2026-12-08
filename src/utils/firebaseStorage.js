@@ -1,22 +1,26 @@
-import { 
-  collection, 
-  doc, 
-  setDoc, 
-  getDoc, 
-  getDocs, 
-  updateDoc, 
+import {
+  collection,
+  doc,
+  setDoc,
+  getDoc,
+  getDocs,
   deleteDoc,
-  query,
-  where,
   serverTimestamp,
   Timestamp
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { getCurrentUser } from './storage';
+import { isDemoUser } from '../demo/constants';
 
-// Check if Firebase is available
+// Cloud sync can be switched off at runtime (demo mode never syncs).
+let cloudSyncEnabled = true;
+export const setCloudSyncEnabled = (enabled) => {
+  cloudSyncEnabled = enabled;
+};
+
+// Firebase is optional: it is only used when configured AND sync is enabled
 const isFirebaseAvailable = () => {
-  return db !== null && db !== undefined;
+  return db !== null && db !== undefined && cloudSyncEnabled;
 };
 
 // Helper to get user's Firestore document reference
@@ -29,6 +33,9 @@ const getUserDocRef = async (userId = null) => {
   }
   if (!userId) {
     throw new Error('No user ID provided');
+  }
+  if (isDemoUser(userId)) {
+    throw new Error('Demo data is never synced to the cloud');
   }
   return doc(db, 'users', userId);
 };
@@ -97,13 +104,14 @@ export const saveUserProfileToFirebase = async (userData, userId = null) => {
     }
 
     const userDocRef = await getUserDocRef(userId);
+    // Never upload credentials: the password stays on the device only.
+    const { password, ...safeProfile } = userData;
     const profileData = {
-      ...userData,
+      ...safeProfile,
       updatedAt: serverTimestamp(),
     };
     
     await setDoc(userDocRef, profileData, { merge: true });
-    console.log('User profile saved to Firebase');
     return true;
   } catch (error) {
     console.error('Error saving user profile to Firebase:', error);
@@ -164,7 +172,6 @@ export const saveEntriesToFirebase = async (entries, userId = null) => {
     });
     
     await Promise.all(promises);
-    console.log('Entries saved to Firebase');
     return true;
   } catch (error) {
     console.error('Error saving entries to Firebase:', error);
@@ -221,7 +228,6 @@ export const addEntryToFirebase = async (entry, userId = null) => {
     const preparedEntry = prepareForFirestore(entry);
     
     await setDoc(entryRef, preparedEntry);
-    console.log('Entry added to Firebase');
     return true;
   } catch (error) {
     console.error('Error adding entry to Firebase:', error);
@@ -246,7 +252,6 @@ export const deleteEntryFromFirebase = async (entryId, userId = null) => {
     const entryRef = doc(entriesRef, entryId);
     
     await deleteDoc(entryRef);
-    console.log('Entry deleted from Firebase');
     return true;
   } catch (error) {
     console.error('Error deleting entry from Firebase:', error);
@@ -279,7 +284,6 @@ export const saveWorkoutLogsToFirebase = async (logs, userId = null) => {
     });
     
     await Promise.all(promises);
-    console.log('Workout logs saved to Firebase');
     return true;
   } catch (error) {
     console.error('Error saving workout logs to Firebase:', error);
@@ -335,7 +339,6 @@ export const addWorkoutLogToFirebase = async (log, userId = null) => {
     const preparedLog = prepareForFirestore(log);
     
     await setDoc(logRef, preparedLog);
-    console.log('Workout log added to Firebase');
     return true;
   } catch (error) {
     console.error('Error adding workout log to Firebase:', error);
@@ -367,7 +370,6 @@ export const saveBodyMeasurementsToFirebase = async (measurements, userId = null
     });
     
     await Promise.all(promises);
-    console.log('Body measurements saved to Firebase');
     return true;
   } catch (error) {
     console.error('Error saving body measurements to Firebase:', error);
@@ -423,7 +425,6 @@ export const savePersonalRecordsToFirebase = async (records, userId = null) => {
     const userDocRef = await getUserDocRef(userId);
     
     await setDoc(userDocRef, { personalRecords: records }, { merge: true });
-    console.log('Personal records saved to Firebase');
     return true;
   } catch (error) {
     console.error('Error saving personal records to Firebase:', error);
@@ -502,8 +503,6 @@ export const syncAllDataToFirebase = async (userId = null) => {
     if (userProfile) {
       await saveUserProfileToFirebase(userProfile, userId);
     }
-
-    console.log('All data synced to Firebase');
     return true;
   } catch (error) {
     console.error('Error syncing data to Firebase:', error);
@@ -585,8 +584,6 @@ export const syncAllDataFromFirebase = async (userId = null) => {
       );
       await saveUsers(updatedUsers);
     }
-
-    console.log('All data synced from Firebase');
     return true;
   } catch (error) {
     console.error('Error syncing data from Firebase:', error);

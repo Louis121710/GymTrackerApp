@@ -3,7 +3,7 @@
  * Displays workout streak information with optional main card styling
  */
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import appStyle from '../../../appStyle';
 

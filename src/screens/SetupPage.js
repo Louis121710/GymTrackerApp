@@ -21,12 +21,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import appStyle from '../../appStyle';
 import { getCurrentUser, updateUserProfile } from '../utils/storage';
 import { useUserProfile } from '../context/UserProfileContext';
-import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { alert } from '../utils/alert';
 import styles from './SetupPage.styles';
 
 const SetupPage = () => {
-  const navigation = useNavigation();
   const { refreshProfile } = useUserProfile();
   const [height, setHeight] = useState('');
   const [age, setAge] = useState('');
@@ -95,11 +93,8 @@ const SetupPage = () => {
             text: 'Get Started',
             onPress: () => {
               // The navigation will automatically redirect to Home once profile is complete
-              // Force a navigation reset to trigger the profile check
-              navigation.reset({
-                index: 0,
-                routes: [{ name: 'Home' }],
-              });
+              // The profile completion check in MainTabs will handle the navigation
+              // No need to manually navigate - just wait for the profile refresh
             }
           }
         ]

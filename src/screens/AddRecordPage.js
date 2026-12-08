@@ -34,13 +34,13 @@ const AddRecordPage = () => {
   const [activeTab, setActiveTab] = useState('add'); // 'add' or 'view'
   
   // Add record state
-  const [date, setDate] = useState(new Date().toLocaleDateString());
+  const [date] = useState(new Date().toLocaleDateString());
   const [bodyWeight, setBodyWeight] = useState('');
   const [didCardio, setDidCardio] = useState(false);
   const [workoutNotes, setWorkoutNotes] = useState('');
 
   // View records state
-  const { entries, setEntries, refreshing, onRefresh } = useEntries();
+  const { entries, refreshing, onRefresh } = useEntries();
   const [editingEntry, setEditingEntry] = useState(null);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editDate, setEditDate] = useState('');
@@ -394,7 +394,12 @@ const AddRecordPage = () => {
         <EmptyState />
       ) : (
         (Array.isArray(entries) ? entries : []).map((item, index) => (
-          <EntryCard key={item.id || `entry-${index}`} item={item} />
+          <EntryCard
+            key={item.id || `entry-${index}`}
+            item={item}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
         ))
       )}
     </ScrollView>
