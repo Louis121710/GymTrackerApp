@@ -64,7 +64,7 @@ Tap **Try demo** to explore with sample data.
 
 ### Android APK
 
-**[Download the latest APK](https://github.com/Louis121710/GymTrackerApp/releases/latest)** <!-- TODO: attach gym-tracker.apk to a GitHub Release -->
+**[Download the latest APK](https://github.com/Louis121710/GymTrackerApp/releases/latest/download/gym-tracker.apk)** (about 80 MB, see the [release notes](https://github.com/Louis121710/GymTrackerApp/releases/latest))
 
 Install it on an Android phone (you may need to allow installs from your browser). The APK runs fully offline unless it was built with Firebase variables.
 
